@@ -19,6 +19,15 @@ export type Profile = {
   strike_count?: number;
 };
 
+export type JobPhoto = {
+  id: string;
+  job_id: string;
+  uploader_id: string;
+  storage_path: string;
+  display_order: number;
+  content_type?: string | null;
+  created_at: string;
+};
 export type Job = {
   id: string;
   poster_id: string;

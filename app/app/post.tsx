@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { postJob } from "../../lib/jobs";
+import { uploadJobPhotos } from "../../lib/jobPhotos";
 import { supabase } from "../../lib/supabase";
 import { checkJobSafety, scoreBusinessAdRisk } from "../../lib/moderation";
 import { checkRepeatPosting } from "../../lib/spam";
@@ -394,9 +395,6 @@ export default function PostScreen() {
       setPostError(null);
       setPostSuccess(null);
       const postcodeValue = normalizePostcodeDistrict(locationPostcode);
-      if (selectedImages.length > 0) {
-        console.log("FEN MVP: photos selected but not submitted because photo uploads are preview-only.");
-      }
       await doPost(postcodeValue);
     } catch (err: any) {
       const message = err?.message || "Something went wrong.";
@@ -420,8 +418,21 @@ export default function PostScreen() {
       preferred_start_at: getValidPreferredStartAt(preferredTime),
     });
     setPostedJobId(job.id);
-    setPostSuccess("Job posted. Opening the job now...");
-    Alert.alert("Job posted", "Your job is now live for nearby workers to see.");
+    let photoCount = 0;
+    if (selectedImages.length > 0) {
+      try {
+        const uploadedPhotos = await uploadJobPhotos(job.id, selectedImages);
+        photoCount = uploadedPhotos.length;
+      } catch (error: any) {
+        const message = error?.message || "Photos could not be uploaded.";
+        setPostError(`Job posted, but photos were not uploaded: ${message}`);
+        Alert.alert("Job posted", `Your job is live, but photos were not uploaded: ${message}`);
+        router.replace(`/app/job/${job.id}`);
+        return;
+      }
+    }
+    setPostSuccess(photoCount > 0 ? `Job posted with ${photoCount} photo${photoCount === 1 ? "" : "s"}. Opening the job now...` : "Job posted. Opening the job now...");
+    Alert.alert("Job posted", photoCount > 0 ? `Your job is live with ${photoCount} photo${photoCount === 1 ? "" : "s"}.` : "Your job is now live for nearby workers to see.");
     router.replace(`/app/job/${job.id}`);
   }
 
@@ -685,7 +696,7 @@ export default function PostScreen() {
 
       <Text style={styles.photoHint}>Add photos to help others understand the job (avoid logos or adverts)</Text>
       {selectedImages.length > 0 ? (
-        <Text style={styles.photoNotice}>Photos can help explain the job, but uploads are not available in this test version yet.</Text>
+        <Text style={styles.photoNotice}>Selected photos will upload when you post the job.</Text>
       ) : null}
 
       <View style={styles.notice}>

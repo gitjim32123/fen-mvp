@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -57,6 +58,7 @@ import { confirmAction } from "../../../lib/confirmAction";
 import { formatPostcodeAreaLabel, isValidPostcodeDistrict, normalizePostcodeDistrict } from "../../../lib/postcodeDistricts";
 import { isRouteQuotesEnabled } from "../../../lib/routeQuotes";
 import { isJobMatchingEnabled } from "../../../lib/jobMatching";
+import { getJobPhotos, type JobPhotoWithUrl } from "../../../lib/jobPhotos";
 
 function toStatusLabel(status?: string) {
   switch (status) {
@@ -201,6 +203,8 @@ export default function JobDetailScreen() {
   }, [params.id]);
 
   const [job, setJob] = useState<Job | null>(null);
+  const [jobPhotos, setJobPhotos] = useState<JobPhotoWithUrl[]>([]);
+  const photoLoadRequestIdRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
@@ -382,6 +386,24 @@ export default function JobDetailScreen() {
       active = false;
     };
   }, [loadJobState]);
+
+  useEffect(() => {
+    const requestId = ++photoLoadRequestIdRef.current;
+    setJobPhotos([]);
+    if (!jobId) return;
+
+    getJobPhotos(jobId)
+      .then((photos) => {
+        if (photoLoadRequestIdRef.current === requestId) setJobPhotos(photos);
+      })
+      .catch((photoError) => {
+        console.warn("Could not load job photos", photoError);
+      });
+
+    return () => {
+      photoLoadRequestIdRef.current++;
+    };
+  }, [jobId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -969,6 +991,26 @@ export default function JobDetailScreen() {
           <Text style={styles.sectionTitle}>Job details</Text>
           <Text style={styles.bodyText}>{job.description}</Text>
         </View>
+
+        {jobPhotos.length > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Photos</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.photoStrip}
+            >
+              {jobPhotos.map((photo) => (
+                <Image
+                  key={photo.id}
+                  source={{ uri: photo.signedUrl }}
+                  style={styles.jobPhotoThumb}
+                  resizeMode="cover"
+                />
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>At a glance</Text>
@@ -1619,6 +1661,16 @@ function createStyles(theme: Theme) {
     color: theme.colors.muted,
     fontSize: 15,
     lineHeight: 22,
+  },
+  photoStrip: {
+    gap: 10,
+    paddingRight: 2,
+  },
+  jobPhotoThumb: {
+    width: 112,
+    height: 84,
+    borderRadius: 12,
+    backgroundColor: theme.colors.surfaceAlt,
   },
   cutoffText: {
     color: theme.colors.warning,
