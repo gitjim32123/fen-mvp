@@ -34,6 +34,9 @@ yarn-error.*
 .env
 .env*.local
 
+# Supabase local metadata
+supabase/.temp/
+
 # historical local backups
 archive/
 FEN!/
