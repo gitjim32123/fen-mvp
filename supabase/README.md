@@ -2,16 +2,21 @@
 
 This directory contains the proposed database closure for the active FEN app.
 
-These files are not applied automatically by the app and were not applied during the fix-plan run. Review them against the live Supabase project before running migrations.
+These files are not applied automatically by the app. Review them against the target project before running future migrations.
+
+The linked `FEN!` project already records migration `20260629193000`, with the
+older policy/RPC definitions that were deployed at that time. Do not edit or
+reapply that migration in place. Migration `20260831233000` is the forward-only
+correction for the differences found by the 2026-08-31 read-only preflight.
 
 ## Active Decisions
 
 - Job photos use a private Storage bucket named `job-photos` plus the `public.job_photos` metadata table.
 - Worker completion uses `public.complete_job_as_worker(p_job_id uuid)`.
 - Reopening a cancelled job uses `public.reopen_job_with_application_reset(p_job_id uuid)`.
-- Historical application rows are reset to `withdrawn`; the active uniqueness rule should be a partial index on active statuses only.
+- Reopen resets the existing application row to `withdrawn`; the deployed apply RPC reuses that row on reapplication. Its full worker/job uniqueness constraint is therefore compatible, while the partial active-row index remains an additional guard.
 - The migration does not recreate the core schema or replace existing application RPCs and policies.
-- Worker completion does not update `completed_jobs_count`; preflight exports existing triggers so counter ownership can be established without risking a double increment.
+- The linked-project preflight found no trigger that owns `completed_jobs_count`; the forward correction therefore preserves the existing worker-completion RPC's single increment under its job-row lock.
 - The `job-photos` bucket remains private, accepts JPEG/PNG/WebP only, and limits each object to 10 MB.
 
 ## Safe Apply Process
@@ -22,6 +27,11 @@ These files are not applied automatically by the app and were not applied during
 4. Stop if duplicate active applications, incompatible helper signatures, or conflicting bucket/policy settings are reported.
 5. Apply to staging, then verify photo upload/read/delete cleanup, reopen/reapply, poster completion, worker completion, and repeated-completion rejection with controlled test users.
 6. Apply to production only after staging evidence and a backup exist.
+
+On Windows environments where Node reports `UNABLE_TO_VERIFY_LEAF_SIGNATURE`
+but the system certificate store trusts the network, run the CLI process with
+`NODE_USE_SYSTEM_CA=1`. This changes process-local CA selection only and does
+not alter Supabase credentials or project configuration.
 
 Do not apply these artifacts directly to production without reviewing current live policies and constraints.
 
