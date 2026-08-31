@@ -48,12 +48,15 @@ import { getProfileTravelArea } from "../../../lib/profiles";
 import type { Application, Job } from "../../../lib/types";
 import { EmptyState, FeedbackNotice, LoadingState, SignInRequired } from "../../../components/ui/Premium";
 import RouteQuotes from "../../../components/jobs/RouteQuotes";
+import ProfitabilityCard from "../../../components/jobs/ProfitabilityCard";
+import RecommendedOptionCard from "../../../components/jobs/RecommendedOptionCard";
 import { useTheme } from "../../../components/ui/ThemeProvider";
 import type { Theme } from "../../../components/ui/theme";
 import { normalizeCategory } from "../../../lib/categories";
 import { confirmAction } from "../../../lib/confirmAction";
 import { formatPostcodeAreaLabel, isValidPostcodeDistrict, normalizePostcodeDistrict } from "../../../lib/postcodeDistricts";
 import { isRouteQuotesEnabled } from "../../../lib/routeQuotes";
+import { isJobMatchingEnabled } from "../../../lib/jobMatching";
 
 function toStatusLabel(status?: string) {
   switch (status) {
@@ -448,6 +451,7 @@ export default function JobDetailScreen() {
     : null;
   const startTimeActionLabel = canChangeStartTimeProposal ? "Change proposed time" : "Propose start time";
   const routeQuotesEnabled = isRouteQuotesEnabled();
+  const jobMatchingEnabled = isJobMatchingEnabled();
 
   async function handleApply() {
     markFeedbackForCurrentJob();
@@ -957,6 +961,10 @@ export default function JobDetailScreen() {
           <Text style={styles.statusHelp}>{lifecycleHelp}</Text>
         </View>
 
+        {isSignedIn && !isPoster && (
+          <RecommendedOptionCard job={job} />
+        )}
+
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Job details</Text>
           <Text style={styles.bodyText}>{job.description}</Text>
@@ -991,6 +999,10 @@ export default function JobDetailScreen() {
             jobPostcode={normalizePostcodeDistrict((job as any)?.postcode_district) || normalizePostcodeDistrict(job.postcode)}
             fallbackText={travelEstimateText}
           />
+        )}
+
+        {isSignedIn && !isPoster && !jobMatchingEnabled && (
+          <ProfitabilityCard job={job} />
         )}
 
         {isSignedIn && !isPoster && !routeQuotesEnabled && (

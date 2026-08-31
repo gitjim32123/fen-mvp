@@ -9,7 +9,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test:route-quotes": "node scripts/test-route-quotes.mjs"
+    "test:route-quotes": "node scripts/test-route-quotes.mjs",
+    "test:profitability": "node scripts/test-profitability.mjs",
+    "test:job-matching": "node scripts/test-job-matching.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
