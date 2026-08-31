@@ -159,7 +159,7 @@ export async function getApplicationCountsForJobs(jobIds: string[]): Promise<Rec
   }, {});
 }
 
-export async function reopenApplicationsForJob(jobId: string, workerId?: string) {
+export async function reopenApplicationsForJob(_jobId: string, _workerId?: string) {
   throw new Error(
     "Reopening previous applications needs a Phase 2 database/RLS helper. The job can reopen, but old application rows cannot be reset safely from app code yet."
   );

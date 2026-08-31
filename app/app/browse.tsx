@@ -7,7 +7,6 @@ import type { Job, TransportMode } from "../../lib/types";
 import { getProfile } from "../../lib/auth";
 import { estimateMiles, formatDistanceRange, formatTravelTimeRange, geocodePostcodeArea, getCurrentGpsPoint, getTravelEstimateUnavailableText, type PostcodePoint } from "../../lib/geocoding";
 import JobCard from "../../components/jobs/JobCard";
-import StatusChip from "../../components/jobs/StatusChip";
 import BrowseMap from "../../components/jobs/BrowseMap";
 import { EmptyState, FeedbackNotice, InfoMetric, LoadingState, PageHeader, TrustBanner } from "../../components/ui/Premium";
 import { CATEGORY_OPTIONS, normalizeCategory } from "../../lib/categories";
@@ -75,11 +74,7 @@ function normalizeFilterValue(value?: string | null): string {
   return normalizeCategory(value).trim().toLowerCase();
 }
 
-function distanceFromJob(job: Job): string {
-  return getTravelEstimateUnavailableText();
-}
-
-function travelTimeFromJob(job: Job): string {
+function travelTimeFromJob(): string {
   return getTravelEstimateUnavailableText();
 }
 
@@ -594,7 +589,7 @@ export default function BrowseScreen() {
               category={normalizeCategory(job.category)}
               area={areaFromJob(job)}
               distance={travelByJobId[job.id]?.distance || "Distance unavailable"}
-              travelTime={travelByJobId[job.id]?.time || travelTimeFromJob(job)}
+              travelTime={travelByJobId[job.id]?.time || travelTimeFromJob()}
               match={matchesByJobId[job.id]}
               onPress={() => router.push(`/app/job/${job.id}`)}
             />

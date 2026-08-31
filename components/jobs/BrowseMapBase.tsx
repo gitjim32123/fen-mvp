@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Circle, Defs, LinearGradient, Path, Polyline, Rect, Stop } from "react-native-svg";
-import { normalizeCategory } from "../../lib/categories";
 import {
   formatMatchHourlyRate,
   formatMatchTravelTime,
@@ -59,21 +58,6 @@ function areaFromJob(job: Job) {
 
 function budgetFromJob(job: Job) {
   return typeof job.budget_gbp === "number" ? `£${job.budget_gbp}` : "Budget set";
-}
-
-function shortCategoryFromJob(job: Job) {
-  const category = normalizeCategory(job.category).toLowerCase();
-  if (category.includes("clean")) return "Clean";
-  if (category.includes("garden")) return "Garden";
-  if (category.includes("dog")) return "Dog";
-  if (category.includes("moving") || category.includes("lifting")) return "Move";
-  if (category.includes("delivery") || category.includes("collection")) return "Collect";
-  if (category.includes("shopping") || category.includes("errand")) return "Errand";
-  if (category.includes("tech") || category.includes("coding")) return "Tech";
-  if (category.includes("companionship")) return "Social";
-  if (category.includes("furniture")) return "Build";
-  if (category.includes("diy") || category.includes("decorating")) return "DIY";
-  return "Job";
 }
 
 function clamp(value: number, min: number, max: number) {
