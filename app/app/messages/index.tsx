@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { archiveInactiveConversations, filterActiveConversations, getConversationLifecycle, getConversations } from "../../../lib/messaging";
@@ -59,13 +59,27 @@ export default function MessagesScreen() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [clearingOld, setClearingOld] = useState(false);
   const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const conversationsRequestIdRef = useRef(0);
+  const conversationsPollInFlightRef = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(false);
 
-  const loadConversations = useCallback(async (active = true, showSpinner = true) => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      conversationsRequestIdRef.current++;
+    };
+  }, []);
+
+  const loadConversations = useCallback(async (showSpinner = true) => {
+      if (!mountedRef.current) return;
+      const requestId = ++conversationsRequestIdRef.current;
+      const isCurrentRequest = () => mountedRef.current && conversationsRequestIdRef.current === requestId;
       try {
         if (showSpinner) setLoading(true);
         setErrorText(null);
         const { data: { user } } = await supabase.auth.getUser();
-        if (!active) return;
+        if (!isCurrentRequest()) return;
         if (!user) {
           setCurrentUserId(null);
           setConversations([]);
@@ -73,38 +87,40 @@ export default function MessagesScreen() {
         }
         setCurrentUserId(user.id);
         const data = await getConversations();
-        if (!active) return;
+        if (!isCurrentRequest()) return;
         setConversations((data as any[]).filter((conv) => conv?.id));
       } catch (err: any) {
-        if (!active) return;
+        if (!isCurrentRequest()) return;
         setErrorText(err?.message || "Could not load conversations.");
       } finally {
-        if (active) setLoading(false);
+        if (isCurrentRequest()) setLoading(false);
       }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    loadConversations(active);
-    return () => { active = false; };
+    loadConversations();
+    return () => { conversationsRequestIdRef.current++; };
   }, [loadConversations]);
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
       setActionMessage(null);
-      loadConversations(active, false);
-      return () => { active = false; };
+      loadConversations(false);
+      return () => { conversationsRequestIdRef.current++; };
     }, [loadConversations])
   );
 
   useEffect(() => {
-    let active = true;
     const timer = setInterval(() => {
-      loadConversations(active, false);
+      if (conversationsPollInFlightRef.current) return;
+      const poll = loadConversations(false);
+      conversationsPollInFlightRef.current = poll;
+      void poll.finally(() => {
+        if (conversationsPollInFlightRef.current === poll) conversationsPollInFlightRef.current = null;
+      });
     }, 10000);
     return () => {
-      active = false;
+      conversationsRequestIdRef.current++;
       clearInterval(timer);
     };
   }, [loadConversations]);
@@ -118,7 +134,8 @@ export default function MessagesScreen() {
         try {
           setClearingOld(true);
           const cleared = await archiveInactiveConversations();
-          await loadConversations(true, false);
+          await loadConversations(false);
+          if (!mountedRef.current) return;
           if (cleared === 0) {
             setActionMessage({ type: "error", text: "No old chats to clear." });
             Alert.alert("No old chats to clear", "There are no inactive chats to clear.");
@@ -128,11 +145,12 @@ export default function MessagesScreen() {
           Alert.alert("Old chats cleared", `${cleared} old chat${cleared === 1 ? "" : "s"} cleared.`);
         } catch (err: any) {
           console.log("Could not clear old chats", err);
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not clear chats", message);
         } finally {
-          setClearingOld(false);
+          if (mountedRef.current) setClearingOld(false);
         }
       },
     });

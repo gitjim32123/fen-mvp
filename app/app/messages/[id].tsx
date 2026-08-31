@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { getConversation, getConversationLifecycle, getMessages, sendMessage } from "../../../lib/messaging";
@@ -27,8 +27,22 @@ export default function ConversationScreen() {
   const [conversationFeedback, setConversationFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [reportingConversation, setReportingConversation] = useState(false);
   const [requiresSignIn, setRequiresSignIn] = useState(false);
+  const conversationRequestIdRef = useRef(0);
+  const conversationPollInFlightRef = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(false);
 
-  const loadConversation = useCallback(async (active = true, showSpinner = true) => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      conversationRequestIdRef.current++;
+    };
+  }, []);
+
+  const loadConversation = useCallback(async (showSpinner = true) => {
+      if (!mountedRef.current) return;
+      const requestId = ++conversationRequestIdRef.current;
+      const isCurrentRequest = () => mountedRef.current && conversationRequestIdRef.current === requestId;
       if (!conversationId) {
         setErrorText("Conversation not found.");
         setLoading(false);
@@ -39,9 +53,9 @@ export default function ConversationScreen() {
         setErrorText(null);
         setRequiresSignIn(false);
         const { data: { user } } = await supabase.auth.getUser();
-        if (active) setCurrentUserId(user?.id ?? null);
+        if (isCurrentRequest()) setCurrentUserId(user?.id ?? null);
         if (!user) {
-          if (active) {
+          if (isCurrentRequest()) {
             setMessages([]);
             setConversation(null);
             setRequiresSignIn(true);
@@ -53,41 +67,44 @@ export default function ConversationScreen() {
           getConversation(conversationId),
           getMessages(conversationId),
         ]);
-        if (active) setConversation(conv as any);
-        if (active) setMessages(data);
+        if (!isCurrentRequest()) return;
+        setConversation(conv as any);
+        setMessages(data);
       } catch (err: any) {
         console.log("Could not load messages", err?.message);
-        if (active) setErrorText("Could not open this conversation.");
+        if (isCurrentRequest()) setErrorText("Could not open this conversation.");
       } finally {
-        if (active) setLoading(false);
+        if (isCurrentRequest()) setLoading(false);
       }
   }, [conversationId]);
 
   useEffect(() => {
-    let active = true;
     setSendError(null);
     setConversationFeedback(null);
-    loadConversation(active);
-    return () => { active = false; };
+    loadConversation();
+    return () => { conversationRequestIdRef.current++; };
   }, [loadConversation]);
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
       setSendError(null);
       setConversationFeedback(null);
-      loadConversation(active, false);
-      return () => { active = false; };
+      loadConversation(false);
+      return () => { conversationRequestIdRef.current++; };
     }, [loadConversation])
   );
 
   useEffect(() => {
-    let active = true;
     const timer = setInterval(() => {
-      loadConversation(active, false);
+      if (conversationPollInFlightRef.current) return;
+      const poll = loadConversation(false);
+      conversationPollInFlightRef.current = poll;
+      void poll.finally(() => {
+        if (conversationPollInFlightRef.current === poll) conversationPollInFlightRef.current = null;
+      });
     }, 4000);
     return () => {
-      active = false;
+      conversationRequestIdRef.current++;
       clearInterval(timer);
     };
   }, [loadConversation]);
@@ -106,17 +123,20 @@ export default function ConversationScreen() {
       setSendError(null);
       setConversationFeedback(null);
       const msg = await sendMessage(conversationId, "", newMessage.trim());
+      if (!mountedRef.current) return;
       setMessages((prev) => [...prev, msg as Message]);
       setNewMessage("");
-      await loadConversation(true, false);
+      await loadConversation(false);
+      if (!mountedRef.current) return;
       if ((msg as any).activity_warning) {
         setSendError(`Message sent, but recent activity could not refresh: ${(msg as any).activity_warning}`);
       }
     } catch (err: any) {
+      if (!mountedRef.current) return;
       setSendError(err?.message || "Message could not be sent.");
       Alert.alert("Could not send", err?.message || "Something went wrong.");
     } finally {
-      setSending(false);
+      if (mountedRef.current) setSending(false);
     }
   }
 
@@ -166,6 +186,7 @@ export default function ConversationScreen() {
           details: `Reported from conversation ${conversationId}. User was advised to keep screenshots if unsafe.`,
         });
       }
+      if (!mountedRef.current) return;
       const text = alreadyReported
         ? "You have already sent a report for this job. Please keep screenshots if unsafe."
         : "Report sent. Please keep screenshots if unsafe.";
@@ -173,11 +194,12 @@ export default function ConversationScreen() {
       Alert.alert("Report sent", text);
     } catch (err: any) {
       console.log("Could not report conversation", err?.message);
+      if (!mountedRef.current) return;
       const text = "Report could not be sent. Please keep screenshots if unsafe.";
       setConversationFeedback({ type: "error", text });
       Alert.alert("Could not send report", text);
     } finally {
-      setReportingConversation(false);
+      if (mountedRef.current) setReportingConversation(false);
     }
   }
 

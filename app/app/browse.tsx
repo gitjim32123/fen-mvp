@@ -138,33 +138,47 @@ export default function BrowseScreen() {
   const [routePreviewByJobId, setRoutePreviewByJobId] = useState<Record<string, RoutePreviewSummary | undefined>>({});
   const routePreviewKeysRef = useRef<Record<string, string>>({});
   const latestRoutePreviewRequestRef = useRef(0);
+  const jobsLoadRequestIdRef = useRef(0);
+  const jobsPollInFlightRef = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      jobsLoadRequestIdRef.current++;
+    };
+  }, []);
 
   const matchingEnabled = isJobMatchingEnabled();
   const routeQuotesEnabled = isRouteQuotesEnabled();
 
-  const loadJobs = useCallback(async (active = true, showSpinner = true) => {
+  const loadJobs = useCallback(async (showSpinner = true) => {
+      if (!mountedRef.current) return;
+      const requestId = ++jobsLoadRequestIdRef.current;
+      const isCurrentRequest = () => mountedRef.current && jobsLoadRequestIdRef.current === requestId;
       try {
         if (showSpinner) setLoading(true);
         setErrorText(null);
         const data = sanitizeJobsForPublicBrowse(await getJobsNearby());
-        if (!active) return;
+        if (!isCurrentRequest()) return;
         setJobs(data);
 
         const profile = await getProfile().catch(() => null);
         const transportMode = profile?.transport_mode || "unspecified";
-        if (active) setWorkerRouteMode(routeModeFromTransportMode(transportMode));
+        if (isCurrentRequest()) setWorkerRouteMode(routeModeFromTransportMode(transportMode));
 
         const profilePostcode = profile?.postcode?.trim();
-        if (active) setWorkerMapArea(normalizePostcodeDistrict(profilePostcode));
+        if (isCurrentRequest()) setWorkerMapArea(normalizePostcodeDistrict(profilePostcode));
         const fromPoint = profilePostcode ? await geocodePostcodeArea(profilePostcode) : null;
-        if (!fromPoint || !active) return;
+        if (!fromPoint || !isCurrentRequest()) return;
 
         const estimates: Record<string, { distance: string; time: string; miles: number }> = {};
         for (const job of data) {
           const jobPostcode = normalizePostcodeDistrict((job as any).postcode_district) || normalizePostcodeDistrict(job.postcode);
           if (!jobPostcode) continue;
           const toPoint = await geocodePostcodeArea(jobPostcode);
-          if (!toPoint || !active) continue;
+          if (!toPoint || !isCurrentRequest()) continue;
           const miles = estimateMiles(fromPoint, toPoint);
           estimates[job.id] = {
             distance: `${formatDistanceRange(miles)} from your profile area`,
@@ -172,36 +186,38 @@ export default function BrowseScreen() {
             miles,
           };
         }
-        if (active) setTravelByJobId(estimates);
+        if (isCurrentRequest()) setTravelByJobId(estimates);
       } catch (err: any) {
-        if (!active) return;
+        if (!isCurrentRequest()) return;
         setErrorText(err?.message || "Could not load jobs.");
       } finally {
-        if (active) setLoading(false);
+        if (isCurrentRequest()) setLoading(false);
       }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    loadJobs(active);
-    return () => { active = false; };
+    loadJobs();
+    return () => { jobsLoadRequestIdRef.current++; };
   }, [loadJobs]);
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-      loadJobs(active, false);
-      return () => { active = false; };
+      loadJobs(false);
+      return () => { jobsLoadRequestIdRef.current++; };
     }, [loadJobs])
   );
 
   useEffect(() => {
-    let active = true;
     const timer = setInterval(() => {
-      loadJobs(active, false);
+      if (jobsPollInFlightRef.current) return;
+      const poll = loadJobs(false);
+      jobsPollInFlightRef.current = poll;
+      void poll.finally(() => {
+        if (jobsPollInFlightRef.current === poll) jobsPollInFlightRef.current = null;
+      });
     }, 15000);
     return () => {
-      active = false;
+      jobsLoadRequestIdRef.current++;
       clearInterval(timer);
     };
   }, [loadJobs]);
@@ -452,12 +468,14 @@ export default function BrowseScreen() {
     const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${area} UK`)}`;
     try {
       const canOpen = await Linking.canOpenURL(url);
+      if (!mountedRef.current) return;
       if (!canOpen) {
         router.push(`/app/job/${job.id}`);
         return;
       }
       await Linking.openURL(url);
     } catch {
+      if (!mountedRef.current) return;
       router.push(`/app/job/${job.id}`);
     }
   }

@@ -204,7 +204,10 @@ export default function JobDetailScreen() {
 
   const [job, setJob] = useState<Job | null>(null);
   const [jobPhotos, setJobPhotos] = useState<JobPhotoWithUrl[]>([]);
+  const jobLoadRequestIdRef = useRef(0);
   const photoLoadRequestIdRef = useRef(0);
+  const jobPollInFlightRef = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
@@ -246,6 +249,15 @@ export default function JobDetailScreen() {
   const [openingConversation, setOpeningConversation] = useState(false);
   const [reportingJob, setReportingJob] = useState(false);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      jobLoadRequestIdRef.current++;
+      photoLoadRequestIdRef.current++;
+    };
+  }, []);
+
   const resetFeedback = useCallback(() => {
     setApplyMessage(null);
     setApplyError(null);
@@ -264,7 +276,10 @@ export default function JobDetailScreen() {
     setShowApplications(false);
   }, [jobId]);
 
-  const loadJobState = useCallback(async (active = true, showSpinner = true, clearFeedback = false) => {
+  const loadJobState = useCallback(async (showSpinner = true, clearFeedback = false) => {
+    if (!mountedRef.current) return;
+    const requestId = ++jobLoadRequestIdRef.current;
+    const isCurrentRequest = () => mountedRef.current && jobLoadRequestIdRef.current === requestId;
     if (!jobId) {
       setErrorText("Job not found.");
       setLoading(false);
@@ -282,7 +297,7 @@ export default function JobDetailScreen() {
       });
 
       const data = await getJob(jobId);
-      if (!active) return;
+      if (!isCurrentRequest()) return;
 
       setJob(data);
       setStartTime(data.agreed_start_at || data.preferred_start_at || "");
@@ -293,19 +308,19 @@ export default function JobDetailScreen() {
       setEditPostcode(normalizePostcodeDistrict((data as any).postcode_district) || normalizePostcodeDistrict(data.postcode) || "");
 
       const { data: { user } } = await supabase.auth.getUser();
-      if (!active) return;
+      if (!isCurrentRequest()) return;
       const loadedUserId = normalizeId(user?.id);
       const loadedPosterId = normalizeId(data.poster_id);
       setCurrentUserId(loadedUserId || null);
 
       if (sameId(loadedUserId, loadedPosterId)) {
         const jobApplications = await getApplicationsForJob(jobId);
-        if (!active) return;
+        if (!isCurrentRequest()) return;
         setApplications(jobApplications);
         setMyApplication(null);
       } else if (loadedUserId) {
         const application = await getMyApplicationForJob(jobId).catch(() => null);
-        if (!active) return;
+        if (!isCurrentRequest()) return;
         setMyApplication(application);
         setApplications([]);
       } else {
@@ -332,7 +347,7 @@ export default function JobDetailScreen() {
             workerProfile.postcode ? geocodePostcodeArea(workerProfile.postcode) : Promise.resolve(null),
             geocodePostcodeArea(safeJobPostcode),
           ]);
-          if (!active) return;
+          if (!isCurrentRequest()) return;
           if (workerPoint && jobPoint) {
             const miles = estimateMiles(workerPoint, jobPoint);
             const range = getTravelMinutesRange(miles, workerProfile.transport_mode);
@@ -347,7 +362,7 @@ export default function JobDetailScreen() {
             });
           }
         } catch {
-          if (!active) return;
+          if (!isCurrentRequest()) return;
           setCommitmentWindow({
             startsAt: calculateCommitmentWindowStart(agreedStartTime),
             note: "Travel estimate unavailable, using a default commitment window.",
@@ -364,7 +379,7 @@ export default function JobDetailScreen() {
             geocodePostcodeArea(safeJobPostcode),
           ]).catch(() => [null, null, null]);
           const fromPoint = profilePoint;
-          if (active && fromPoint && toPoint) {
+          if (isCurrentRequest() && fromPoint && toPoint) {
             const miles = estimateMiles(fromPoint, toPoint);
             const mode = profile?.transport_mode || "unspecified";
             setTravelEstimateText(`${formatDistanceRange(miles)} from your profile area. ${formatTravelTimeRange(miles, mode)}. Based on postcode areas, not an exact route.`);
@@ -372,18 +387,17 @@ export default function JobDetailScreen() {
         }
       }
     } catch (error: any) {
-      if (!active) return;
+      if (!isCurrentRequest()) return;
       setErrorText(error?.message || "Could not load this job.");
     } finally {
-      if (active) setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   }, [jobId, resetFeedback]);
 
   useEffect(() => {
-    let active = true;
-    loadJobState(active, true, true);
+    loadJobState(true, true);
     return () => {
-      active = false;
+      jobLoadRequestIdRef.current++;
     };
   }, [loadJobState]);
 
@@ -407,21 +421,24 @@ export default function JobDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-      loadJobState(active, false, true);
+      loadJobState(false, true);
       return () => {
-        active = false;
+        jobLoadRequestIdRef.current++;
       };
     }, [loadJobState])
   );
 
   useEffect(() => {
-    let active = true;
     const timer = setInterval(() => {
-      loadJobState(active, false, true);
+      if (jobPollInFlightRef.current) return;
+      const poll = loadJobState(false, true);
+      jobPollInFlightRef.current = poll;
+      void poll.finally(() => {
+        if (jobPollInFlightRef.current === poll) jobPollInFlightRef.current = null;
+      });
     }, 6000);
     return () => {
-      active = false;
+      jobLoadRequestIdRef.current++;
       clearInterval(timer);
     };
   }, [loadJobState]);
@@ -492,17 +509,20 @@ export default function JobDetailScreen() {
         setApplyError(null);
         setApplyMessage(null);
         const application = await applyToJob(jobId, applicationMessage.trim() || undefined);
+        if (!mountedRef.current) return;
         setMyApplication(application);
         setApplicationMessage("");
-        await loadJobState(true, false, true);
+        await loadJobState(false, true);
+        if (!mountedRef.current) return;
         setApplyMessage("Applied. The poster can now review your application.");
         Alert.alert("Applied!", "The poster has been notified. They'll reach out if interested.");
     } catch (err: any) {
+      if (!mountedRef.current) return;
       const message = getApplyErrorMessage(err);
       setApplyError(message);
       Alert.alert("Could not apply", message);
     } finally {
-      setApplying(false);
+      if (mountedRef.current) setApplying(false);
     }
   }
 
@@ -522,20 +542,24 @@ export default function JobDetailScreen() {
         setApplyError(null);
         setApplyMessage(null);
         const application = await withdrawApplication(jobId);
+        if (!mountedRef.current) return;
         setMyApplication(application);
-        await loadJobState(true, false, true);
+        await loadJobState(false, true);
+        if (!mountedRef.current) return;
         setApplyMessage("Application withdrawn.");
         setActionMessage({ type: "success", text: "Application withdrawn." });
       } catch (err: any) {
+      if (!mountedRef.current) return;
       const message = err?.message || "Could not withdraw this application.";
       setApplyError(message);
       Alert.alert("Could not withdraw", message);
     } finally {
-      setWithdrawingApplication(false);
+      if (mountedRef.current) setWithdrawingApplication(false);
     }
   }
 
   async function loadApplications() {
+    if (!mountedRef.current) return;
     if (!jobId || !isPoster) {
       setApplicationsError("Applications cannot be loaded for this account.");
       return;
@@ -544,12 +568,14 @@ export default function JobDetailScreen() {
       setApplicationsLoading(true);
       setApplicationsError(null);
       const data = await getApplicationsForJob(jobId);
+      if (!mountedRef.current) return;
       setApplications(data);
     } catch (err: any) {
       console.log("Could not load applications", err?.message);
+      if (!mountedRef.current) return;
       setApplicationsError(err?.message || "Could not load applications.");
     } finally {
-      setApplicationsLoading(false);
+      if (mountedRef.current) setApplicationsLoading(false);
     }
   }
 
@@ -569,18 +595,22 @@ export default function JobDetailScreen() {
           setAcceptingWorkerId(workerId);
           await selectWorker(jobId, workerId);
           const conversation = await createOrOpenConversation(jobId, currentUserKey, workerId);
-          await loadJobState(true, false, true);
+          await loadJobState(false, true);
+          if (!mountedRef.current) return;
           setShowApplications(false);
           setActionMessage({ type: "success", text: "Worker selected — applications are closed." });
           Alert.alert("Worker accepted!", "You can now message each other to finalise the job.");
           router.push(`/app/messages/${conversation.id}`);
         } catch (err: any) {
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not accept", message);
         } finally {
-          setAccepting(false);
-          setAcceptingWorkerId(null);
+          if (mountedRef.current) {
+            setAccepting(false);
+            setAcceptingWorkerId(null);
+          }
         }
       },
     });
@@ -606,18 +636,21 @@ export default function JobDetailScreen() {
         try {
           setCancelling(true);
           const data = await cancelJob(jobId, "Cancelled by poster");
+          if (!mountedRef.current) return;
           setJob(data);
           setStartTime(data.agreed_start_at || data.preferred_start_at || "");
-          await loadJobState(true, false, true);
+          await loadJobState(false, true);
+          if (!mountedRef.current) return;
           setActionMessage({ type: "success", text: "Job cancelled." });
           Alert.alert("Job cancelled", "This job is now cancelled. You can reopen it from this page if needed.");
         } catch (err: any) {
           console.log("Could not cancel job", err);
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not cancel", message);
         } finally {
-          setCancelling(false);
+          if (mountedRef.current) setCancelling(false);
         }
       },
     });
@@ -639,20 +672,24 @@ export default function JobDetailScreen() {
         try {
           setCancelling(true);
           const data = await leaveAcceptedJob(jobId, currentUserKey);
+          if (!mountedRef.current) return;
           setJob(data);
           const application = await getMyApplicationForJob(jobId).catch(() => null);
+          if (!mountedRef.current) return;
           setMyApplication(application);
           setStartTime(data.agreed_start_at || data.preferred_start_at || "");
-          await loadJobState(true, false, true);
+          await loadJobState(false, true);
+          if (!mountedRef.current) return;
           setActionMessage({ type: "success", text: "You left the job and it has been reopened." });
           Alert.alert("Left job", "You have been removed and the job is open again.");
         } catch (err: any) {
           console.log("Could not leave job", err);
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not leave", message);
         } finally {
-          setCancelling(false);
+          if (mountedRef.current) setCancelling(false);
         }
       },
     });
@@ -698,14 +735,17 @@ export default function JobDetailScreen() {
         category: editCategory,
         postcode: safePostcode,
       });
+      if (!mountedRef.current) return;
       setJob(data);
-      await loadJobState(true, false);
+      await loadJobState(false);
+      if (!mountedRef.current) return;
       setShowEditJob(false);
       Alert.alert("Job updated", "Your job details have been saved.");
     } catch (err: any) {
+      if (!mountedRef.current) return;
       Alert.alert("Could not update job", err?.message || "Something went wrong.");
     } finally {
-      setSavingJob(false);
+      if (mountedRef.current) setSavingJob(false);
     }
   }
 
@@ -725,15 +765,17 @@ export default function JobDetailScreen() {
       try {
         setSavingJob(true);
         await removeJob(jobId);
+        if (!mountedRef.current) return;
         setActionMessage({ type: "success", text: "Job removed." });
         Alert.alert("Job removed", "This job is no longer visible.");
         router.replace("/app/my-jobs");
         } catch (err: any) {
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not remove job", message);
         } finally {
-          setSavingJob(false);
+          if (mountedRef.current) setSavingJob(false);
         }
       },
     });
@@ -761,6 +803,7 @@ export default function JobDetailScreen() {
           details: "Reported from job detail screen. User was advised to keep screenshots if unsafe.",
         });
       }
+      if (!mountedRef.current) return;
       const text = alreadyReported
         ? "You have already sent a report for this job. Please keep screenshots if unsafe."
         : "Report sent. Please keep screenshots if unsafe.";
@@ -768,11 +811,12 @@ export default function JobDetailScreen() {
       Alert.alert("Report sent", text);
     } catch (err: any) {
       console.log("Could not report job", err?.message);
+      if (!mountedRef.current) return;
       const text = "Report could not be sent. Please keep screenshots if unsafe.";
       setActionMessage({ type: "error", text });
       Alert.alert("Could not send report", text);
     } finally {
-      setReportingJob(false);
+      if (mountedRef.current) setReportingJob(false);
     }
   }
 
@@ -795,15 +839,17 @@ export default function JobDetailScreen() {
         try {
           setCancelling(true);
           await reopenJob(jobId);
-          await loadJobState(true, false, true);
+          await loadJobState(false, true);
+          if (!mountedRef.current) return;
           setActionMessage({ type: "success", text: "Job reopened for applications." });
           Alert.alert("Job reopened", "This job is open for applications again.");
         } catch (err: any) {
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not reopen", message);
         } finally {
-          setCancelling(false);
+          if (mountedRef.current) setCancelling(false);
         }
       },
     });
@@ -819,15 +865,17 @@ export default function JobDetailScreen() {
     try {
       setUpdatingStartTime(true);
       await proposeJobStartTime(jobId, proposedStartTime);
-      await loadJobState(true, false, true);
+      await loadJobState(false, true);
+      if (!mountedRef.current) return;
       setActionMessage({ type: "success", text: "Start time proposed. Waiting for worker confirmation." });
       Alert.alert("Start time proposed", "The worker can now confirm the start time.");
     } catch (err: any) {
+      if (!mountedRef.current) return;
       const message = err?.message || "Something went wrong.";
       setActionMessage({ type: "error", text: message });
       Alert.alert("Could not update start time", message);
     } finally {
-      setUpdatingStartTime(false);
+      if (mountedRef.current) setUpdatingStartTime(false);
     }
   }
 
@@ -876,15 +924,17 @@ export default function JobDetailScreen() {
       setUpdatingStartTime(true);
       const commitment = await buildCommitmentSnapshot();
       await confirmJobStartTime(jobId, currentUserKey, commitment);
-      await loadJobState(true, false, true);
+      await loadJobState(false, true);
+      if (!mountedRef.current) return;
       setActionMessage({ type: "success", text: "Start time confirmed. Job is now in progress." });
       Alert.alert("Start time confirmed", "This job is now marked as in progress.");
     } catch (err: any) {
+      if (!mountedRef.current) return;
       const message = err?.message || "Something went wrong.";
       setActionMessage({ type: "error", text: message });
       Alert.alert("Could not confirm start time", message);
     } finally {
-      setUpdatingStartTime(false);
+      if (mountedRef.current) setUpdatingStartTime(false);
     }
   }
 
@@ -902,13 +952,15 @@ export default function JobDetailScreen() {
     try {
       setOpeningConversation(true);
       const conversation = await createOrOpenConversation(jobId, posterId, workerId);
+      if (!mountedRef.current) return;
       router.push(`/app/messages/${conversation.id}`);
     } catch (err: any) {
+      if (!mountedRef.current) return;
       const message = err?.message || "Something went wrong.";
       setActionMessage({ type: "error", text: message });
       Alert.alert("Could not open messages", message);
     } finally {
-      setOpeningConversation(false);
+      if (mountedRef.current) setOpeningConversation(false);
     }
   }
 
@@ -931,17 +983,20 @@ export default function JobDetailScreen() {
     try {
       setCompletingJob(true);
       const data = await completeJob(jobId);
+      if (!mountedRef.current) return;
       setJob(data);
       setStartTime(data.agreed_start_at || data.preferred_start_at || "");
-      await loadJobState(true, false, true);
+      await loadJobState(false, true);
+      if (!mountedRef.current) return;
       setActionMessage({ type: "success", text: "Job completed." });
           Alert.alert("Job completed", "This job has moved to completed/cancelled history.");
         } catch (err: any) {
+          if (!mountedRef.current) return;
           const message = err?.message || "Could not complete this job.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not complete job", message);
         } finally {
-          setCompletingJob(false);
+          if (mountedRef.current) setCompletingJob(false);
         }
       },
     });

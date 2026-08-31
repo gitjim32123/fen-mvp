@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { cancelJob, clearOldPostedJobs, completeJob, getMyPostedJobs, leaveAcceptedJob, removeJob } from "../../lib/jobs";
@@ -196,12 +196,26 @@ export default function MyJobsScreen() {
   }).length;
   const hasNeedsAttention = pendingApplicantCount > 0 || selectedForWorkCount > 0 || startConfirmCount > 0;
 
-  const loadJobs = useCallback(async (active = true, showSpinner = true) => {
+  const jobsRequestIdRef = useRef(0);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      jobsRequestIdRef.current++;
+    };
+  }, []);
+
+  const loadJobs = useCallback(async (showSpinner = true) => {
+    if (!mountedRef.current) return;
+    const requestId = ++jobsRequestIdRef.current;
+    const isCurrentRequest = () => mountedRef.current && jobsRequestIdRef.current === requestId;
     try {
       if (showSpinner) setLoading(true);
       setErrorText(null);
       const { data: { user } } = await supabase.auth.getUser();
-      if (!active) return;
+      if (!isCurrentRequest()) return;
       if (!user) {
         setCurrentUserId(null);
         setPostedJobs([]);
@@ -214,32 +228,30 @@ export default function MyJobsScreen() {
         getMyPostedJobs(),
         getMyApplications(),
       ]);
-      if (!active) return;
+      if (!isCurrentRequest()) return;
       const counts = await getApplicationCountsForJobs(posted.map((job) => job.id)).catch(() => ({}));
-      if (!active) return;
+      if (!isCurrentRequest()) return;
       setPostedJobs(posted);
       setAppliedJobs(applied);
       setApplicationCounts(counts);
     } catch (err: any) {
-      if (!active) return;
+      if (!isCurrentRequest()) return;
       setErrorText(err?.message || "Could not load your jobs.");
     } finally {
-      if (active) setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    loadJobs(active);
-    return () => { active = false; };
+    loadJobs();
+    return () => { jobsRequestIdRef.current++; };
   }, [loadJobs]);
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
       setActionMessage(null);
-      loadJobs(active, false);
-      return () => { active = false; };
+      loadJobs(false);
+      return () => { jobsRequestIdRef.current++; };
     }, [loadJobs])
   );
 
@@ -252,7 +264,8 @@ export default function MyJobsScreen() {
         try {
           setClearingOld(true);
           const cleared = await clearOldPostedJobs();
-          await loadJobs(true, false);
+          await loadJobs(false);
+          if (!mountedRef.current) return;
           if (cleared === 0) {
             setActionMessage({ type: "error", text: "No old posted jobs to clear." });
             Alert.alert("No old posted jobs to clear", "No old posted jobs to clear.");
@@ -263,11 +276,12 @@ export default function MyJobsScreen() {
           Alert.alert("Old posted jobs cleared", message);
         } catch (err: any) {
           console.log("Could not clear old posted jobs", err);
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not clear old posted jobs", message);
         } finally {
-          setClearingOld(false);
+          if (mountedRef.current) setClearingOld(false);
         }
       },
     });
@@ -284,16 +298,18 @@ export default function MyJobsScreen() {
         try {
           setBusyJobId(job.id);
           await cancelJob(job.id, "Cancelled by poster");
-          await loadJobs(true, false);
+          await loadJobs(false);
+          if (!mountedRef.current) return;
           setActionMessage({ type: "success", text: "Job cancelled." });
           Alert.alert("Job cancelled", "This job is now cancelled.");
         } catch (err: any) {
           console.log("Could not cancel job from My Jobs", err);
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not cancel job", message);
         } finally {
-          setBusyJobId(null);
+          if (mountedRef.current) setBusyJobId(null);
         }
       },
     });
@@ -310,16 +326,18 @@ export default function MyJobsScreen() {
         try {
           setBusyJobId(job.id);
           await removeJob(job.id);
-          await loadJobs(true, false);
+          await loadJobs(false);
+          if (!mountedRef.current) return;
           setActionMessage({ type: "success", text: "Job removed from your list." });
           Alert.alert("Job removed", "This job has been hidden from your list.");
         } catch (err: any) {
           console.log("Could not remove job from My Jobs", err);
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not remove job", message);
         } finally {
-          setBusyJobId(null);
+          if (mountedRef.current) setBusyJobId(null);
         }
       },
     });
@@ -335,15 +353,17 @@ export default function MyJobsScreen() {
         try {
           setBusyJobId(app.job_id);
           await withdrawApplication(app.job_id);
-          await loadJobs(true, false);
+          await loadJobs(false);
+          if (!mountedRef.current) return;
           setActionMessage({ type: "success", text: "Application withdrawn." });
           Alert.alert("Application withdrawn", "Your application has been cancelled.");
         } catch (err: any) {
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not withdraw", message);
         } finally {
-          setBusyJobId(null);
+          if (mountedRef.current) setBusyJobId(null);
         }
       },
     });
@@ -364,15 +384,17 @@ export default function MyJobsScreen() {
         try {
           setBusyJobId(app.job_id);
           await leaveAcceptedJob(app.job_id, currentUserId);
-          await loadJobs(true, false);
+          await loadJobs(false);
+          if (!mountedRef.current) return;
           setActionMessage({ type: "success", text: "You left the job and it has been reopened." });
           Alert.alert("Left job", "The job has been reopened.");
         } catch (err: any) {
+          if (!mountedRef.current) return;
           const message = err?.message || "Something went wrong.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not leave", message);
         } finally {
-          setBusyJobId(null);
+          if (mountedRef.current) setBusyJobId(null);
         }
       },
     });
@@ -387,13 +409,15 @@ export default function MyJobsScreen() {
     try {
       setBusyJobId(app.job_id);
       const conversation = await createOrOpenConversation(job.id, job.poster_id, job.accepted_worker_id);
+      if (!mountedRef.current) return;
       router.push(`/app/messages/${conversation.id}`);
     } catch (err: any) {
+      if (!mountedRef.current) return;
       const message = err?.message || "Could not open chat.";
       setActionMessage({ type: "error", text: message });
       Alert.alert("Could not open chat", message);
     } finally {
-      setBusyJobId(null);
+      if (mountedRef.current) setBusyJobId(null);
     }
   }
 
@@ -405,13 +429,15 @@ export default function MyJobsScreen() {
     try {
       setBusyJobId(job.id);
       const conversation = await createOrOpenConversation(job.id, job.poster_id, job.accepted_worker_id);
+      if (!mountedRef.current) return;
       router.push(`/app/messages/${conversation.id}`);
     } catch (err: any) {
+      if (!mountedRef.current) return;
       const message = err?.message || "Could not open chat.";
       setActionMessage({ type: "error", text: message });
       Alert.alert("Could not open chat", message);
     } finally {
-      setBusyJobId(null);
+      if (mountedRef.current) setBusyJobId(null);
     }
   }
 
@@ -425,15 +451,17 @@ export default function MyJobsScreen() {
         try {
           setBusyJobId(job.id);
           await completeJob(job.id);
-          await loadJobs(true, false);
+          await loadJobs(false);
+          if (!mountedRef.current) return;
           setActionMessage({ type: "success", text: "Job completed." });
           Alert.alert("Job completed", "This job has moved to completed/cancelled history.");
         } catch (err: any) {
+          if (!mountedRef.current) return;
           const message = err?.message || "Could not complete this job.";
           setActionMessage({ type: "error", text: message });
           Alert.alert("Could not complete job", message);
         } finally {
-          setBusyJobId(null);
+          if (mountedRef.current) setBusyJobId(null);
         }
       },
     });

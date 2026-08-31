@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Redirect, useFocusEffect } from "expo-router";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -106,18 +106,32 @@ export default function AppLayout() {
   const [checkingSession, setCheckingSession] = useState(true);
   const [signedIn, setSignedIn] = useState(false);
   const [summary, setSummary] = useState<ActivitySummary>(emptySummary);
+  const summaryRequestIdRef = useRef(0);
+  const summaryPollInFlightRef = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(false);
 
-  const refreshSummary = useCallback(async (active = true) => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      summaryRequestIdRef.current++;
+    };
+  }, []);
+
+  const refreshSummary = useCallback(async () => {
+    if (!mountedRef.current) return;
+    const requestId = ++summaryRequestIdRef.current;
+    const isCurrentRequest = () => mountedRef.current && summaryRequestIdRef.current === requestId;
     if (!signedIn) {
-      if (active) setSummary(emptySummary);
+      if (isCurrentRequest()) setSummary(emptySummary);
       return;
     }
     try {
       const data = await getActivitySummary();
-      if (active) setSummary(data);
+      if (isCurrentRequest()) setSummary(data);
     } catch (error) {
       console.log("Could not load activity summary", error);
-      if (active) setSummary(emptySummary);
+      if (isCurrentRequest()) setSummary(emptySummary);
     }
   }, [signedIn]);
 
@@ -150,31 +164,33 @@ export default function AppLayout() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    refreshSummary(active);
+    refreshSummary();
     return () => {
-      active = false;
+      summaryRequestIdRef.current++;
     };
   }, [refreshSummary]);
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-      refreshSummary(active);
+      refreshSummary();
       return () => {
-        active = false;
+        summaryRequestIdRef.current++;
       };
     }, [refreshSummary])
   );
 
   useEffect(() => {
     if (!signedIn) return;
-    let active = true;
     const timer = setInterval(() => {
-      refreshSummary(active);
+      if (summaryPollInFlightRef.current) return;
+      const poll = refreshSummary();
+      summaryPollInFlightRef.current = poll;
+      void poll.finally(() => {
+        if (summaryPollInFlightRef.current === poll) summaryPollInFlightRef.current = null;
+      });
     }, 20000);
     return () => {
-      active = false;
+      summaryRequestIdRef.current++;
       clearInterval(timer);
     };
   }, [refreshSummary, signedIn]);

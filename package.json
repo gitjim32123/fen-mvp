@@ -9,6 +9,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "audit:unused": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "test:route-quotes": "node scripts/test-route-quotes.mjs",
     "test:profitability": "node scripts/test-profitability.mjs",
     "test:job-matching": "node scripts/test-job-matching.mjs"
