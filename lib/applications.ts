@@ -49,6 +49,9 @@ export async function getMyApplicationForJob(jobId: string): Promise<Application
     .select("*")
     .eq("job_id", jobId)
     .eq("worker_id", user.id)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(1)
     .maybeSingle();
 
   if (error) throw error;
