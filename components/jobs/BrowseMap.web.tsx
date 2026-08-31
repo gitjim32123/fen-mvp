@@ -1,1 +1,1 @@
-export { default } from "./BrowseMapBase";
+export { default } from "./StreetBrowseMap.web";

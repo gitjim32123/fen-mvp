@@ -1,6 +1,5 @@
-import BrowseMapBase from "./BrowseMapBase";
-import type { Job } from "../../lib/types";
+import BrowseMapBase, { type BrowseMapProps } from "./BrowseMapBase";
 
-export default function NativeBrowseMap({ jobs, selectedId, onJobPress }: { jobs: Job[]; selectedId?: string; onJobPress?: (jobId: string) => void }) {
-  return <BrowseMapBase jobs={jobs.filter(Boolean)} selectedId={selectedId} onJobPress={onJobPress} />;
+export default function NativeBrowseMap(props: BrowseMapProps) {
+  return <BrowseMapBase {...props} jobs={props.jobs.filter(Boolean)} />;
 }
