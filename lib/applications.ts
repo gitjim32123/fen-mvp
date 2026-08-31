@@ -162,12 +162,6 @@ export async function getApplicationCountsForJobs(jobIds: string[]): Promise<Rec
   }, {});
 }
 
-export async function reopenApplicationsForJob(_jobId: string, _workerId?: string) {
-  throw new Error(
-    "Reopening previous applications needs a Phase 2 database/RLS helper. The job can reopen, but old application rows cannot be reset safely from app code yet."
-  );
-}
-
 export async function getMyApplications(): Promise<Application[]> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not signed in");

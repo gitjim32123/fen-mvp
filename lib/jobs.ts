@@ -179,22 +179,17 @@ export async function removeJob(id: string) {
   return data;
 }
 
-export async function reopenJob(id: string) {
+export async function reopenJob(id: string): Promise<Job> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not signed in");
 
-  const { data, error } = await supabase
-    .from("jobs")
-    .update({ status: "open", accepted_worker_id: null, preferred_start_at: null, agreed_start_at: null, cancel_reason: null })
-    .eq("id", id)
-    .eq("poster_id", user.id)
-    .eq("status", "cancelled")
-    .select(JOB_DETAIL_FIELDS)
-    .maybeSingle();
-
+  const { data, error } = await supabase.rpc("reopen_job_with_application_reset", { p_job_id: id });
   if (error) throw error;
-  if (!data) throw new Error("This job cannot be reopened from its current state.");
-  return data;
+  const reopened = Array.isArray(data) ? data[0] : data;
+  if (!reopened || reopened.status !== "open" || reopened.accepted_worker_id != null) {
+    throw new Error("Job reopening was not confirmed. This may be a database/RLS issue.");
+  }
+  return reopened as Job;
 }
 
 export async function leaveAcceptedJob(id: string, workerId: string) {
@@ -290,17 +285,28 @@ export async function completeJob(id: string) {
 
   const { data: currentJob, error: currentJobError } = await supabase
     .from("jobs")
-    .select("id,poster_id,status")
+    .select("id,poster_id,status,accepted_worker_id")
     .eq("id", id)
     .maybeSingle();
 
   if (currentJobError) throw currentJobError;
   if (!currentJob) throw new Error("Job not found.");
-  if (currentJob.poster_id !== user.id) {
-    throw new Error("Completing a job as the worker needs a Phase 2 database/RLS helper. Ask the poster to complete it for now.");
-  }
   if (currentJob.status !== "in_progress") {
     throw new Error("This job can only be completed once it is in progress.");
+  }
+
+  if (currentJob.accepted_worker_id === user.id && currentJob.poster_id !== user.id) {
+    const { data, error } = await supabase.rpc("complete_job_as_worker", { p_job_id: id });
+    if (error) throw error;
+    const completed = Array.isArray(data) ? data[0] : data;
+    if (!completed || completed.status !== "completed") {
+      throw new Error("Job completion was not confirmed. This may be a database/RLS issue.");
+    }
+    return completed as Job;
+  }
+
+  if (currentJob.poster_id !== user.id) {
+    throw new Error("Only the poster or selected worker can complete this job.");
   }
 
   const { data, error } = await supabase

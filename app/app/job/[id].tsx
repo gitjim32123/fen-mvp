@@ -832,7 +832,7 @@ export default function JobDetailScreen() {
     }
     confirmAction({
       title: "Reopen this job?",
-      message: "This will make the job visible to new applicants again and clear any accepted worker. Previous application rows may still need a database reset before the same worker can reapply.",
+      message: "This will make the job visible to applicants again, clear any accepted worker, and reset previous application rows.",
       confirmText: "Reopen",
       cancelText: "Keep cancelled",
       onConfirm: async () => {
@@ -966,8 +966,8 @@ export default function JobDetailScreen() {
 
   async function handleCompleteJob() {
     markFeedbackForCurrentJob();
-    if (!currentUserKey || !isPoster) {
-      setActionMessage({ type: "error", text: "Only the signed-in poster can complete this job." });
+    if (!currentUserKey || (!isPoster && !isSelectedWorker)) {
+      setActionMessage({ type: "error", text: "Only the poster or selected worker can complete this job." });
       return;
     }
     if (!jobId || !["in_progress"].includes(job?.status || "")) {
@@ -1354,7 +1354,7 @@ export default function JobDetailScreen() {
           </Pressable>
         )}
 
-        {isPoster && (job as any)?.status === "in_progress" && (
+        {(isPoster || isSelectedWorker) && (job as any)?.status === "in_progress" && (
           <Pressable style={styles.btn} onPress={handleCompleteJob} disabled={completingJob}>
             {completingJob ? (
               <ActivityIndicator size="small" color={theme.colors.accentText} />
@@ -1362,13 +1362,6 @@ export default function JobDetailScreen() {
               <Text style={styles.btnText}>Complete job</Text>
             )}
           </Pressable>
-        )}
-
-        {isSelectedWorker && (job as any)?.status === "in_progress" && (
-          <View style={styles.noticeCard}>
-            <Text style={styles.noticeTitle}>Completion</Text>
-            <Text style={styles.noticeText}>Ask the poster to mark this job completed. Worker-side completion needs the Phase 2 database/RLS helper.</Text>
-          </View>
         )}
 
         {(isPoster || isSelectedWorker) && (job as any)?.status !== "cancelled" && (job as any)?.status !== "completed" && (
