@@ -1,11 +1,7 @@
-const appJson = require("./app.json");
-
-const expo = appJson.expo;
-
-module.exports = {
-  ...expo,
+module.exports = ({ config }) => ({
+  ...config,
   extra: {
-    ...expo.extra,
+    ...config.extra,
     ENABLE_ROUTE_QUOTES:
       process.env.ENABLE_ROUTE_QUOTES === "true" ||
       process.env.EXPO_PUBLIC_ENABLE_ROUTE_QUOTES === "true",
@@ -44,4 +40,4 @@ module.exports = {
       process.env.EXPO_PUBLIC_MAP_API_KEY ||
       "",
   },
-};
+});
