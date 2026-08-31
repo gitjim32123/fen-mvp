@@ -16,7 +16,6 @@ export type Profile = {
   plan_tier: PlanTier;
   completed_jobs_count: number;
   is_suspended: boolean;
-  strike_count?: number;
 };
 
 export type JobPhoto = {
