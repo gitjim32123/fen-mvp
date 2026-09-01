@@ -204,6 +204,7 @@ export default function JobDetailScreen() {
 
   const [job, setJob] = useState<Job | null>(null);
   const [jobPhotos, setJobPhotos] = useState<JobPhotoWithUrl[]>([]);
+  const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
   const jobLoadRequestIdRef = useRef(0);
   const photoLoadRequestIdRef = useRef(0);
   const jobPollInFlightRef = useRef<Promise<void> | null>(null);
@@ -404,6 +405,7 @@ export default function JobDetailScreen() {
   useEffect(() => {
     const requestId = ++photoLoadRequestIdRef.current;
     setJobPhotos([]);
+    setSelectedPhotoUrl(null);
     if (!jobId) return;
 
     getJobPhotos(jobId)
@@ -1050,18 +1052,25 @@ export default function JobDetailScreen() {
         {jobPhotos.length > 0 && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Photos</Text>
+            <Text style={styles.photoHint}>Select a photo to enlarge it.</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.photoStrip}
             >
               {jobPhotos.map((photo) => (
-                <Image
+                <Pressable
                   key={photo.id}
-                  source={{ uri: photo.signedUrl }}
-                  style={styles.jobPhotoThumb}
-                  resizeMode="cover"
-                />
+                  onPress={() => setSelectedPhotoUrl(photo.signedUrl)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Enlarge job photo"
+                >
+                  <Image
+                    source={{ uri: photo.signedUrl }}
+                    style={styles.jobPhotoThumb}
+                    resizeMode="cover"
+                  />
+                </Pressable>
               ))}
             </ScrollView>
           </View>
@@ -1376,6 +1385,31 @@ export default function JobDetailScreen() {
           </Pressable>
         )}
       </ScrollView>
+
+      <Modal
+        transparent
+        visible={selectedPhotoUrl !== null}
+        animationType="fade"
+        onRequestClose={() => setSelectedPhotoUrl(null)}
+      >
+        <View style={styles.photoModalOverlay}>
+          {selectedPhotoUrl ? (
+            <Image
+              source={{ uri: selectedPhotoUrl }}
+              style={styles.enlargedJobPhoto}
+              resizeMode="contain"
+            />
+          ) : null}
+          <Pressable
+            style={styles.photoModalClose}
+            onPress={() => setSelectedPhotoUrl(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Close enlarged job photo"
+          >
+            <Text style={styles.photoModalCloseText}>Close</Text>
+          </Pressable>
+        </View>
+      </Modal>
 
       {isPoster && showApplications && job.status === "open" && !hasSelectedWorker && (
         <Modal
@@ -1714,11 +1748,42 @@ function createStyles(theme: Theme) {
     gap: 10,
     paddingRight: 2,
   },
+  photoHint: {
+    color: theme.colors.subtle,
+    fontSize: 13,
+    marginBottom: 10,
+  },
   jobPhotoThumb: {
     width: 112,
     height: 84,
     borderRadius: 12,
     backgroundColor: theme.colors.surfaceAlt,
+  },
+  photoModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.92)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
+    gap: 16,
+  },
+  enlargedJobPhoto: {
+    width: "100%",
+    height: "80%",
+    maxWidth: 1100,
+  },
+  photoModalClose: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.borderStrong,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+  },
+  photoModalCloseText: {
+    color: theme.colors.text,
+    fontSize: 15,
+    fontWeight: "800",
   },
   cutoffText: {
     color: theme.colors.warning,
