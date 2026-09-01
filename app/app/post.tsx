@@ -789,7 +789,7 @@ function createStyles(theme: Theme) {
   return StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.bg,
+    backgroundColor: "transparent",
   },
   content: {
     padding: 20,

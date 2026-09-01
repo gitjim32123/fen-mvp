@@ -334,7 +334,7 @@ function createStyles(theme: Theme) {
   return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.bg,
+    backgroundColor: "transparent",
   },
   header: {
     padding: 16,

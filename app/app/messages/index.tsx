@@ -201,7 +201,7 @@ export default function MessagesScreen() {
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.bg },
+  screen: { flex: 1, backgroundColor: "transparent" },
   content: { padding: 20, paddingBottom: 110, gap: 14 },
   title: { color: theme.colors.text, fontSize: 30, fontWeight: "800", marginTop: 8 },
   subtitle: { color: theme.colors.muted, fontSize: 16, lineHeight: 23, marginBottom: 2 },

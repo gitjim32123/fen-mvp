@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { router } from "expo-router";
 import { useTheme } from "./ThemeProvider";
 import type { Theme } from "./theme";
+import { BrandMark } from "./BrandedBackground";
 
 export function Card({ children, style }: { children: ReactNode; style?: object }) {
   const styles = usePremiumStyles();
@@ -19,8 +20,13 @@ export function PageHeader({
   const styles = usePremiumStyles();
   return (
     <View style={styles.header}>
-      <Text style={styles.title}>{title}</Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      <View style={styles.headerTitleRow}>
+        <BrandMark size={38} subtle />
+        <View style={styles.headerCopy}>
+          <Text style={styles.title}>{title}</Text>
+          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        </View>
+      </View>
     </View>
   );
 }
@@ -54,6 +60,7 @@ export function EmptyState({ title, text }: { title: string; text?: string }) {
   const styles = usePremiumStyles();
   return (
     <View style={styles.empty}>
+      <BrandMark size={52} subtle />
       <Text style={styles.emptyTitle}>{title}</Text>
       {text ? <Text style={styles.emptyText}>{text}</Text> : null}
     </View>
@@ -131,6 +138,7 @@ export function LoadingState({
 
   return (
     <View style={[styles.loading, fullScreen && styles.loadingFullScreen, compact && styles.loadingCompact]}>
+      {!compact ? <BrandMark size={44} subtle /> : null}
       <ActivityIndicator size={compact ? "small" : "large"} color={theme.colors.accent} />
       <Text style={styles.loadingText}>{text}</Text>
     </View>
@@ -175,8 +183,22 @@ function createStyles(theme: Theme) {
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
     gap: theme.spacing.sm,
+    shadowColor: theme.colors.brandGreen,
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 1,
   },
   header: {
+    gap: theme.spacing.xs,
+  },
+  headerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  headerCopy: {
+    flex: 1,
     gap: theme.spacing.xs,
   },
   title: {
@@ -237,7 +259,7 @@ function createStyles(theme: Theme) {
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.borderStrong,
+    borderColor: theme.colors.brandGreenSoft,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.xl,

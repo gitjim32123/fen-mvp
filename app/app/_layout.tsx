@@ -3,6 +3,7 @@ import { Redirect, useFocusEffect } from "expo-router";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LoadingState } from "../../components/ui/Premium";
+import { BrandedAppBackground } from "../../components/ui/BrandedBackground";
 import { useTheme } from "../../components/ui/ThemeProvider";
 import { supabase } from "../../lib/supabase";
 import { getActivitySummary, type ActivitySummary } from "../../lib/activitySummary";
@@ -22,20 +23,29 @@ function badgeValue(count: number) {
 function AppTabs({ summary }: { summary: ActivitySummary }) {
   const theme = useTheme();
   const tabStyle = useMemo(() => ({
-    backgroundColor: theme.colors.bgDeep,
-    borderTopColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+    borderTopColor: theme.colors.brandGreenSoft,
+    borderTopWidth: 1,
     height: 70,
     paddingTop: 8,
     paddingBottom: 8,
+    shadowColor: theme.colors.brandGreen,
+    shadowOpacity: 0.09,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 12,
   }), [theme]);
 
   return (
+    <BrandedAppBackground>
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: tabStyle,
         tabBarActiveTintColor: theme.colors.accent,
         tabBarInactiveTintColor: theme.colors.subtle,
+        tabBarActiveBackgroundColor: theme.colors.brandGreenSoft,
+        tabBarItemStyle: { borderRadius: 14, marginHorizontal: 3 },
         tabBarLabelStyle: { fontSize: 12, fontWeight: "700" },
         tabBarBadgeStyle: {
           minWidth: 18,
@@ -46,7 +56,7 @@ function AppTabs({ summary }: { summary: ActivitySummary }) {
           backgroundColor: theme.colors.accent,
           color: theme.colors.accentText,
         },
-        sceneStyle: { backgroundColor: theme.colors.bg },
+        sceneStyle: { backgroundColor: "transparent" },
       }}
     >
       <Tabs.Screen
@@ -99,6 +109,7 @@ function AppTabs({ summary }: { summary: ActivitySummary }) {
         }}
       />
     </Tabs>
+    </BrandedAppBackground>
   );
 }
 
