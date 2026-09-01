@@ -125,6 +125,16 @@ function detectCategory(title: string): { category: Category; description: strin
   return null;
 }
 
+function suggestTitles(title: string) {
+  const query = title.toLowerCase().replace(/\s+/g, " ").trim();
+  if (query.length < 2) return [];
+
+  return Object.keys(SUGGESTIONS)
+    .filter((keyword) => keyword.includes(query) || query.includes(keyword))
+    .sort((a, b) => Number(b.startsWith(query)) - Number(a.startsWith(query)) || a.length - b.length)
+    .slice(0, 5);
+}
+
 function suggestBudget(category: Category, titleText: string, baseBudget: number, miles?: number) {
   const text = titleText.toLowerCase();
   let budget = baseBudget;
@@ -184,8 +194,11 @@ export default function PostScreen() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [travelEstimate, setTravelEstimate] = useState<{ miles: number; suggestedBudget: number } | null>(null);
   const [travelEstimateStatus, setTravelEstimateStatus] = useState<string | null>(null);
+  const [titleSuggestionsVisible, setTitleSuggestionsVisible] = useState(false);
+  const [activeTitleSuggestion, setActiveTitleSuggestion] = useState(0);
 
   const showPostcodes = needsTravelPostcodes(detectedCategory, title, description);
+  const titleSuggestions = useMemo(() => suggestTitles(title), [title]);
 
   useFocusEffect(
     useCallback(() => {
@@ -356,6 +369,19 @@ export default function PostScreen() {
       Alert.alert("No suggestion available", "Try a more specific job title like 'Help move a sofa' or 'Garden tidy-up'.");
     }
     setAiSuggesting(false);
+  }
+
+  function applyTitleSuggestion(suggestedTitle: string) {
+    const detected = detectCategory(suggestedTitle);
+    setTitle(suggestedTitle);
+    setTitleSuggestionsVisible(false);
+    setActiveTitleSuggestion(0);
+    if (!detected) return;
+    setDescription(detected.description);
+    setBudget(String(suggestBudget(detected.category, suggestedTitle, detected.budget, travelEstimate?.miles)));
+    setDetectedCategory(detected.category);
+    setCategoryOverridden(false);
+    setAiSuggested(true);
   }
 
   async function handleAddPhotos() {
@@ -560,7 +586,46 @@ export default function PostScreen() {
       <Text style={styles.subtitle}>Keep it simple. The aim is to post in under a minute.</Text>
       <FeedbackNotice type="info" text="Clear task details help nearby FEN helpers decide if they can apply." />
 
-      <TextInput placeholder="Job title" placeholderTextColor={theme.colors.placeholder} style={styles.input} value={title} onChangeText={setTitle} />
+      <TextInput
+        placeholder="Job title"
+        placeholderTextColor={theme.colors.placeholder}
+        style={styles.input}
+        value={title}
+        onFocus={() => setTitleSuggestionsVisible(true)}
+        onBlur={() => setTitleSuggestionsVisible(false)}
+        onChangeText={(text: string) => {
+          setTitle(text);
+          setTitleSuggestionsVisible(true);
+          setActiveTitleSuggestion(0);
+        }}
+        onKeyPress={({ nativeEvent }: { nativeEvent: { key: string } }) => {
+          if (!titleSuggestionsVisible || titleSuggestions.length === 0) return;
+          if (nativeEvent.key === "ArrowDown") {
+            setActiveTitleSuggestion((current) => (current + 1) % titleSuggestions.length);
+          } else if (nativeEvent.key === "ArrowUp") {
+            setActiveTitleSuggestion((current) => (current - 1 + titleSuggestions.length) % titleSuggestions.length);
+          } else if (nativeEvent.key === "Enter") {
+            applyTitleSuggestion(titleSuggestions[activeTitleSuggestion]);
+          } else if (nativeEvent.key === "Escape") {
+            setTitleSuggestionsVisible(false);
+          }
+        }}
+      />
+
+      {titleSuggestionsVisible && titleSuggestions.length > 0 ? (
+        <View style={styles.suggestionList}>
+          {titleSuggestions.map((suggestion, index) => (
+            <Pressable
+              key={suggestion}
+              style={[styles.suggestionItem, index === activeTitleSuggestion && styles.suggestionItemActive]}
+              onPressIn={() => applyTitleSuggestion(suggestion)}
+            >
+              <Text style={styles.suggestionText}>{suggestion}</Text>
+              <Text style={styles.suggestionCategory}>{SUGGESTIONS[suggestion].category}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       {detectedCategory !== "Other" && (
         <View style={styles.catBadge}>
@@ -826,6 +891,33 @@ function createStyles(theme: Theme) {
     paddingVertical: 15,
     color: theme.colors.text,
     fontSize: 16,
+  },
+  suggestionList: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.borderStrong,
+    borderWidth: 1,
+    borderRadius: 14,
+    marginTop: -8,
+    overflow: "hidden",
+  },
+  suggestionItem: {
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderBottomColor: theme.colors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  suggestionItemActive: {
+    backgroundColor: theme.colors.surfaceAlt,
+  },
+  suggestionText: {
+    color: theme.colors.text,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  suggestionCategory: {
+    color: theme.colors.muted,
+    fontSize: 12,
+    marginTop: 2,
   },
   textArea: {
     minHeight: 110,
