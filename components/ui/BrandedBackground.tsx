@@ -51,17 +51,17 @@ function createStyles(theme: Theme) {
     content: { flex: 1 },
     atmosphere: { ...StyleSheet.absoluteFillObject, overflow: "hidden" },
     greenGlow: {
-      position: "absolute", width: 520, height: 520, borderRadius: 260,
-      top: -330, right: -170, backgroundColor: theme.colors.brandGlow,
+      position: "absolute", width: 360, height: 360, borderRadius: 180,
+      top: -270, right: -220, backgroundColor: theme.colors.brandGlow,
     },
     floralGlow: {
-      position: "absolute", width: 420, height: 420, borderRadius: 210,
-      bottom: -310, left: -230, backgroundColor: theme.colors.floralGlow,
+      position: "absolute", width: 320, height: 320, borderRadius: 160,
+      bottom: -250, left: -210, backgroundColor: theme.colors.floralGlow,
     },
     markFrame: {
       backgroundColor: "#FFFFFF", borderColor: theme.colors.brandGreenSoft,
       borderWidth: 1, alignItems: "center", justifyContent: "center", overflow: "hidden",
     },
-    markSubtle: { opacity: 0.72 },
+    markSubtle: { opacity: 0.6 },
   });
 }
