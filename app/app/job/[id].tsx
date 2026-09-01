@@ -53,7 +53,7 @@ import ProfitabilityCard from "../../../components/jobs/ProfitabilityCard";
 import RecommendedOptionCard from "../../../components/jobs/RecommendedOptionCard";
 import { useTheme } from "../../../components/ui/ThemeProvider";
 import type { Theme } from "../../../components/ui/theme";
-import { BotanicalArtwork } from "../../../components/ui/BrandedBackground";
+import { BrandedScene } from "../../../components/ui/BrandedBackground";
 import { normalizeCategory } from "../../../lib/categories";
 import { confirmAction } from "../../../lib/confirmAction";
 import { formatPostcodeAreaLabel, isValidPostcodeDistrict, normalizePostcodeDistrict } from "../../../lib/postcodeDistricts";
@@ -1026,7 +1026,7 @@ export default function JobDetailScreen() {
   return (
     <>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <BotanicalArtwork variant="upperFade" />
+        <BrandedScene variant="connection" />
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backBtnText}>← Back</Text>
         </Pressable>
@@ -1430,8 +1430,8 @@ export default function JobDetailScreen() {
                 <FeedbackNotice type="error" text={applicationsError} />
               ) : activeApplications.length === 0 ? (
                 <EmptyState
-                  title="No applicants yet"
-                  text="Applications from nearby FEN helpers will appear here."
+                  title="Waiting for nearby applicants"
+                  text="People around you who can help will appear here when they apply."
                 />
               ) : (
                 <ScrollView style={styles.applicationsList}>

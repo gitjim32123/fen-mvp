@@ -13,7 +13,7 @@ import { CATEGORY_OPTIONS, normalizeCategory } from "../../lib/categories";
 import { normalizePostcodeDistrict } from "../../lib/postcodeDistricts";
 import { useTheme } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
-import { BotanicalArtwork } from "../../components/ui/BrandedBackground";
+import { BrandedScene } from "../../components/ui/BrandedBackground";
 import {
   fetchJobMatches,
   getJobMatchingTaskDurationMinutes,
@@ -483,7 +483,7 @@ export default function BrowseScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <BotanicalArtwork variant="topRight" />
+      <BrandedScene variant="neighborhood" />
       <PageHeader title="Browse nearby jobs" subtitle="Quick local jobs with area-first privacy and simple details." />
       <FeedbackNotice type="info" text="Open FEN jobs appear here. Use search and filters to narrow what is nearby." />
 
@@ -582,8 +582,8 @@ export default function BrowseScreen() {
         <FeedbackNotice type="error" text={errorText} />
       ) : displayedJobs.length === 0 ? (
         <EmptyState
-          title="No local jobs yet"
-          text="New FEN jobs will appear here as people nearby post tasks."
+          title="It's quiet nearby for now"
+          text="Local opportunities will appear as people around you post tasks."
         />
       ) : (
         <View style={styles.list}>

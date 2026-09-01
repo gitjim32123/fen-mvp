@@ -8,7 +8,7 @@ import { EmptyState, FeedbackNotice, LoadingState, SignInRequired } from "../../
 import { confirmAction } from "../../../lib/confirmAction";
 import { useTheme } from "../../../components/ui/ThemeProvider";
 import type { Theme } from "../../../components/ui/theme";
-import { BotanicalArtwork } from "../../../components/ui/BrandedBackground";
+import { BrandedScene } from "../../../components/ui/BrandedBackground";
 
 function ConversationCard({
   conversation,
@@ -171,7 +171,7 @@ export default function MessagesScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <BotanicalArtwork variant="centeredSoft" />
+      <BrandedScene variant="quiet" />
       <Text style={styles.title}>Messages</Text>
       <Text style={styles.subtitle}>Each conversation is tied to one job and stays text-only in MVP.</Text>
       <FeedbackNotice type="info" text="FEN chats help posters and helpers agree details after applying or selecting." />
@@ -189,8 +189,8 @@ export default function MessagesScreen() {
 
       {filterActiveConversations(conversations, currentUserId).length === 0 ? (
         <EmptyState
-          title="No conversations yet"
-          text="When you apply for a job or select a worker, your FEN chats will appear here."
+          title="No local conversations yet"
+          text="Chats with people nearby will appear after you apply for a job or select a worker."
         />
       ) : (
         filterActiveConversations(conversations, currentUserId).map((conv) => (

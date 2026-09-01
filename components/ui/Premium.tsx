@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { router } from "expo-router";
 import { useTheme } from "./ThemeProvider";
 import type { Theme } from "./theme";
-import { BotanicalArtwork, BrandMark } from "./BrandedBackground";
+import { BrandedScene, BrandMark } from "./BrandedBackground";
 
 export function Card({ children, style }: { children: ReactNode; style?: object }) {
   const styles = usePremiumStyles();
@@ -25,7 +25,16 @@ export function PageHeader({
           <Text style={styles.title}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
-        <View style={styles.headerMotif} />
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={styles.headerMotif}
+        >
+          <View style={styles.headerMotifLine} />
+          <View style={[styles.headerMotifNode, styles.headerMotifNodeStart]} />
+          <View style={[styles.headerMotifNode, styles.headerMotifNodeEnd]} />
+        </View>
       </View>
     </View>
   );
@@ -61,8 +70,8 @@ export function EmptyState({ title, text }: { title: string; text?: string }) {
   return (
     <View style={styles.empty}>
       <View style={styles.emptyArtwork}>
-        <BotanicalArtwork variant="centeredSoft" compact />
-        <BrandMark size={68} />
+        <BrandedScene variant="community" compact />
+        <BrandMark size={64} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {text ? <Text style={styles.emptyText}>{text}</Text> : null}
@@ -141,7 +150,12 @@ export function LoadingState({
 
   return (
     <View style={[styles.loading, fullScreen && styles.loadingFullScreen, compact && styles.loadingCompact]}>
-      {!compact ? <BrandMark size={56} subtle /> : null}
+      {!compact ? (
+        <View style={styles.loadingArtwork}>
+          <BrandedScene variant="quiet" compact />
+          <BrandMark size={56} subtle />
+        </View>
+      ) : null}
       <ActivityIndicator size={compact ? "small" : "large"} color={theme.colors.accent} />
       <Text style={styles.loadingText}>{text}</Text>
     </View>
@@ -205,11 +219,30 @@ function createStyles(theme: Theme) {
     gap: theme.spacing.xs,
   },
   headerMotif: {
-    width: 34,
-    height: 4,
-    borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors.brandGreen,
-    opacity: 0.42,
+    width: 42,
+    height: 18,
+    justifyContent: "center",
+  },
+  headerMotifLine: {
+    width: 36,
+    height: 1,
+    backgroundColor: theme.colors.communityLineStrong,
+    transform: [{ rotate: "-12deg" }],
+  },
+  headerMotifNode: {
+    position: "absolute",
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: theme.colors.communityNode,
+  },
+  headerMotifNodeStart: {
+    left: 0,
+    top: 10,
+  },
+  headerMotifNodeEnd: {
+    right: 3,
+    top: 3,
   },
   title: {
     color: theme.colors.text,
@@ -277,8 +310,8 @@ function createStyles(theme: Theme) {
     overflow: "hidden",
   },
   emptyArtwork: {
-    width: 76,
-    height: 76,
+    width: 120,
+    height: 110,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -368,6 +401,13 @@ function createStyles(theme: Theme) {
   },
   loadingCompact: {
     padding: theme.spacing.lg,
+  },
+  loadingArtwork: {
+    width: 96,
+    height: 96,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   loadingText: {
     color: theme.colors.muted,

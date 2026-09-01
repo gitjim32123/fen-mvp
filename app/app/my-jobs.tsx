@@ -11,7 +11,7 @@ import { EmptyState, FeedbackNotice, LoadingState, SignInRequired } from "../../
 import { confirmAction } from "../../lib/confirmAction";
 import { useTheme } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
-import { BotanicalArtwork } from "../../components/ui/BrandedBackground";
+import { BrandedScene } from "../../components/ui/BrandedBackground";
 
 function toStatusLabel(status: Job["status"] | Application["status"]) {
   switch (status) {
@@ -482,7 +482,7 @@ export default function MyJobsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <BotanicalArtwork variant="leftEdge" />
+      <BrandedScene variant="community" />
       <Text style={styles.title}>My Jobs</Text>
       <Text style={styles.subtitle}>Track posted jobs and jobs you have applied for with clear status labels.</Text>
       <FeedbackNotice type="info" text="This is your FEN activity: posted jobs, applications, selected work, and history." />
@@ -532,8 +532,8 @@ export default function MyJobsScreen() {
       <View style={styles.group}>
         {activePostedJobs.length === 0 ? (
           <EmptyState
-            title="You haven't posted any jobs yet"
-            text="Need help with something? Create a FEN job and people nearby can apply."
+            title="No jobs posted yet"
+            text="Create a job when you need a hand and people around you can apply."
           />
         ) : (
           activePostedJobs.map((job) => (
@@ -560,8 +560,8 @@ export default function MyJobsScreen() {
       <View style={styles.group}>
         {appliedActiveJobs.length === 0 ? (
           <EmptyState
-            title="You haven't applied for a job yet"
-            text="Browse local FEN jobs and apply when a task is a good fit."
+            title="No applications yet"
+            text="Browse local jobs and apply when a task feels like a good fit."
           />
         ) : (
           appliedActiveJobs.map((app) => {
@@ -586,8 +586,8 @@ export default function MyJobsScreen() {
       <View style={styles.group}>
         {selectedActiveJobs.length === 0 ? (
           <EmptyState
-            title="No active FEN work yet"
-            text="Selected jobs appear here after a poster chooses you."
+            title="No active local work yet"
+            text="Nearby jobs will appear here after a poster chooses you."
           />
         ) : (
           selectedActiveJobs.map((app) => {

@@ -8,7 +8,7 @@ import type { TransportMode } from "../../lib/types";
 import { FeedbackNotice, InfoMetric, LoadingState, SignInRequired, TrustBanner } from "../../components/ui/Premium";
 import { useTheme, useThemeMode } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
-import { BotanicalArtwork } from "../../components/ui/BrandedBackground";
+import { BrandedScene } from "../../components/ui/BrandedBackground";
 
 const TRANSPORT_OPTIONS: { value: TransportMode; label: string }[] = [
   { value: "walk", label: "Walk" },
@@ -191,7 +191,7 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <BotanicalArtwork variant="lowerRight" />
+      <BrandedScene variant="profile" />
       <Text style={styles.title}>Profile</Text>
       <Text style={styles.subtitle}>Keep your details simple and easy to update.</Text>
       <FeedbackNotice type="info" text="Your postcode and transport help FEN show local context and travel estimates." />

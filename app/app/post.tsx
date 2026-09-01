@@ -15,7 +15,7 @@ import { CATEGORY_OPTIONS, type JobCategory } from "../../lib/categories";
 import { isValidPostcodeDistrict, normalizePostcodeDistrict } from "../../lib/postcodeDistricts";
 import { useTheme } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
-import { BotanicalArtwork } from "../../components/ui/BrandedBackground";
+import { BrandedScene } from "../../components/ui/BrandedBackground";
 
 type Urgency = "Need now" | "Today" | "Flexible";
 
@@ -583,7 +583,7 @@ export default function PostScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <BotanicalArtwork variant="topRight" />
+      <BrandedScene variant="outreach" />
       <Text style={styles.title}>Post a job</Text>
       <Text style={styles.subtitle}>Keep it simple. The aim is to post in under a minute.</Text>
       <FeedbackNotice type="info" text="Clear task details help nearby FEN helpers decide if they can apply." />
