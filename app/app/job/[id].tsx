@@ -53,6 +53,7 @@ import ProfitabilityCard from "../../../components/jobs/ProfitabilityCard";
 import RecommendedOptionCard from "../../../components/jobs/RecommendedOptionCard";
 import { useTheme } from "../../../components/ui/ThemeProvider";
 import type { Theme } from "../../../components/ui/theme";
+import { BotanicalArtwork } from "../../../components/ui/BrandedBackground";
 import { normalizeCategory } from "../../../lib/categories";
 import { confirmAction } from "../../../lib/confirmAction";
 import { formatPostcodeAreaLabel, isValidPostcodeDistrict, normalizePostcodeDistrict } from "../../../lib/postcodeDistricts";
@@ -1025,6 +1026,7 @@ export default function JobDetailScreen() {
   return (
     <>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <BotanicalArtwork variant="upperFade" />
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
           <Text style={styles.backBtnText}>← Back</Text>
         </Pressable>

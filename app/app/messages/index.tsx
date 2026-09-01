@@ -8,6 +8,7 @@ import { EmptyState, FeedbackNotice, LoadingState, SignInRequired } from "../../
 import { confirmAction } from "../../../lib/confirmAction";
 import { useTheme } from "../../../components/ui/ThemeProvider";
 import type { Theme } from "../../../components/ui/theme";
+import { BotanicalArtwork } from "../../../components/ui/BrandedBackground";
 
 function ConversationCard({
   conversation,
@@ -170,6 +171,7 @@ export default function MessagesScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <BotanicalArtwork variant="centeredSoft" />
       <Text style={styles.title}>Messages</Text>
       <Text style={styles.subtitle}>Each conversation is tied to one job and stays text-only in MVP.</Text>
       <FeedbackNotice type="info" text="FEN chats help posters and helpers agree details after applying or selecting." />

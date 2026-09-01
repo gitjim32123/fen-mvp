@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Redirect, useFocusEffect } from "expo-router";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
 import { LoadingState } from "../../components/ui/Premium";
-import { BrandedAppBackground } from "../../components/ui/BrandedBackground";
+import {
+  BrandedAppBackground,
+  TabBotanicalFlourish,
+} from "../../components/ui/BrandedBackground";
 import { useTheme } from "../../components/ui/ThemeProvider";
 import { supabase } from "../../lib/supabase";
 import { getActivitySummary, type ActivitySummary } from "../../lib/activitySummary";
@@ -19,6 +22,25 @@ const emptySummary: ActivitySummary = {
 
 function badgeValue(count: number) {
   return count > 0 ? count : undefined;
+}
+
+function BrandedTabIcon({
+  name,
+  color,
+  size,
+  focused,
+}: {
+  name: ComponentProps<typeof Ionicons>["name"];
+  color: string;
+  size: number;
+  focused: boolean;
+}) {
+  return (
+    <View style={{ width: size + 10, height: size + 10, alignItems: "center", justifyContent: "center" }}>
+      {focused ? <TabBotanicalFlourish /> : null}
+      <Ionicons name={name} size={size} color={color} />
+    </View>
+  );
 }
 
 function AppTabs({ summary }: { summary: ActivitySummary }) {
@@ -68,21 +90,27 @@ function AppTabs({ summary }: { summary: ActivitySummary }) {
         name="browse"
         options={{
           title: "Browse",
-          tabBarIcon: ({ color, size }) => <Ionicons name="search" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <BrandedTabIcon name="search" color={color} size={size} focused={focused} />
+          ),
         }}
       />
       <Tabs.Screen
         name="post"
         options={{
           title: "Post",
-          tabBarIcon: ({ color, size }) => <Ionicons name="add-circle" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <BrandedTabIcon name="add-circle" color={color} size={size} focused={focused} />
+          ),
         }}
       />
       <Tabs.Screen
         name="my-jobs"
         options={{
           title: "My Jobs",
-          tabBarIcon: ({ color, size }) => <Ionicons name="briefcase" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <BrandedTabIcon name="briefcase" color={color} size={size} focused={focused} />
+          ),
           tabBarBadge: badgeValue(summary.myJobsBadge),
         }}
       />
@@ -90,7 +118,9 @@ function AppTabs({ summary }: { summary: ActivitySummary }) {
         name="messages/index"
         options={{
           title: "Messages",
-          tabBarIcon: ({ color, size }) => <Ionicons name="chatbubbles" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <BrandedTabIcon name="chatbubbles" color={color} size={size} focused={focused} />
+          ),
           tabBarBadge: badgeValue(summary.messagesBadge),
         }}
       />
@@ -98,7 +128,9 @@ function AppTabs({ summary }: { summary: ActivitySummary }) {
         name="profile"
         options={{
           title: "Profile",
-          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <BrandedTabIcon name="person" color={color} size={size} focused={focused} />
+          ),
         }}
       />
       <Tabs.Screen

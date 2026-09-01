@@ -11,6 +11,7 @@ import { EmptyState, FeedbackNotice, LoadingState, SignInRequired } from "../../
 import { confirmAction } from "../../lib/confirmAction";
 import { useTheme } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
+import { BotanicalArtwork } from "../../components/ui/BrandedBackground";
 
 function toStatusLabel(status: Job["status"] | Application["status"]) {
   switch (status) {
@@ -481,6 +482,7 @@ export default function MyJobsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <BotanicalArtwork variant="leftEdge" />
       <Text style={styles.title}>My Jobs</Text>
       <Text style={styles.subtitle}>Track posted jobs and jobs you have applied for with clear status labels.</Text>
       <FeedbackNotice type="info" text="This is your FEN activity: posted jobs, applications, selected work, and history." />

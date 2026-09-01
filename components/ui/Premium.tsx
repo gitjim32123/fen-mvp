@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { router } from "expo-router";
 import { useTheme } from "./ThemeProvider";
 import type { Theme } from "./theme";
-import { BrandMark } from "./BrandedBackground";
+import { BotanicalArtwork, BrandMark } from "./BrandedBackground";
 
 export function Card({ children, style }: { children: ReactNode; style?: object }) {
   const styles = usePremiumStyles();
@@ -21,11 +21,11 @@ export function PageHeader({
   return (
     <View style={styles.header}>
       <View style={styles.headerTitleRow}>
-        <BrandMark size={38} subtle />
         <View style={styles.headerCopy}>
           <Text style={styles.title}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
+        <View style={styles.headerMotif} />
       </View>
     </View>
   );
@@ -60,7 +60,10 @@ export function EmptyState({ title, text }: { title: string; text?: string }) {
   const styles = usePremiumStyles();
   return (
     <View style={styles.empty}>
-      <BrandMark size={52} subtle />
+      <View style={styles.emptyArtwork}>
+        <BotanicalArtwork variant="centeredSoft" compact />
+        <BrandMark size={68} />
+      </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {text ? <Text style={styles.emptyText}>{text}</Text> : null}
     </View>
@@ -138,7 +141,7 @@ export function LoadingState({
 
   return (
     <View style={[styles.loading, fullScreen && styles.loadingFullScreen, compact && styles.loadingCompact]}>
-      {!compact ? <BrandMark size={44} subtle /> : null}
+      {!compact ? <BrandMark size={56} subtle /> : null}
       <ActivityIndicator size={compact ? "small" : "large"} color={theme.colors.accent} />
       <Text style={styles.loadingText}>{text}</Text>
     </View>
@@ -200,6 +203,13 @@ function createStyles(theme: Theme) {
   headerCopy: {
     flex: 1,
     gap: theme.spacing.xs,
+  },
+  headerMotif: {
+    width: 34,
+    height: 4,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.brandGreen,
+    opacity: 0.42,
   },
   title: {
     color: theme.colors.text,
@@ -264,6 +274,13 @@ function createStyles(theme: Theme) {
     borderRadius: theme.radius.lg,
     padding: theme.spacing.xl,
     gap: theme.spacing.xs,
+    overflow: "hidden",
+  },
+  emptyArtwork: {
+    width: 76,
+    height: 76,
+    alignItems: "center",
+    justifyContent: "center",
   },
   emptyTitle: {
     color: theme.colors.text,
