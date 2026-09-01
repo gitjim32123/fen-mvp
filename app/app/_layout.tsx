@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Redirect, useFocusEffect } from "expo-router";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { Platform } from "react-native";
 import { LoadingState } from "../../components/ui/Premium";
 import { BrandedAppBackground } from "../../components/ui/BrandedBackground";
 import { useTheme } from "../../components/ui/ThemeProvider";
@@ -35,10 +36,14 @@ function AppTabs({ summary }: { summary: ActivitySummary }) {
     shadowOffset: { width: 0, height: -4 },
     elevation: 12,
   }), [theme]);
+  const sceneStyle = useMemo(() => ({
+    backgroundColor: Platform.OS === "web" ? theme.colors.bg : "transparent",
+  }), [theme]);
 
   return (
     <BrandedAppBackground>
     <Tabs
+      detachInactiveScreens
       screenOptions={{
         headerShown: false,
         tabBarStyle: tabStyle,
@@ -56,7 +61,7 @@ function AppTabs({ summary }: { summary: ActivitySummary }) {
           backgroundColor: theme.colors.accent,
           color: theme.colors.accentText,
         },
-        sceneStyle: { backgroundColor: "transparent" },
+        sceneStyle,
       }}
     >
       <Tabs.Screen
