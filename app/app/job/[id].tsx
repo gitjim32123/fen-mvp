@@ -969,8 +969,8 @@ export default function JobDetailScreen() {
 
   async function handleCompleteJob() {
     markFeedbackForCurrentJob();
-    if (!currentUserKey || (!isPoster && !isSelectedWorker)) {
-      setActionMessage({ type: "error", text: "Only the poster or selected worker can complete this job." });
+    if (!currentUserKey || !isSelectedWorker) {
+      setActionMessage({ type: "error", text: "Only the selected worker can complete this job." });
       return;
     }
     if (!jobId || !["in_progress"].includes(job?.status || "")) {
@@ -1365,7 +1365,7 @@ export default function JobDetailScreen() {
           </Pressable>
         )}
 
-        {(isPoster || isSelectedWorker) && (job as any)?.status === "in_progress" && (
+        {isSelectedWorker && (job as any)?.status === "in_progress" && (
           <Pressable style={styles.btn} onPress={handleCompleteJob} disabled={completingJob}>
             {completingJob ? (
               <ActivityIndicator size="small" color={theme.colors.accentText} />

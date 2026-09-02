@@ -295,32 +295,17 @@ export async function completeJob(id: string) {
     throw new Error("This job can only be completed once it is in progress.");
   }
 
-  if (currentJob.accepted_worker_id === user.id && currentJob.poster_id !== user.id) {
-    const { data, error } = await supabase.rpc("complete_job_as_worker", { p_job_id: id });
-    if (error) throw error;
-    const completed = Array.isArray(data) ? data[0] : data;
-    if (!completed || completed.status !== "completed") {
-      throw new Error("Job completion was not confirmed. This may be a database/RLS issue.");
-    }
-    return completed as Job;
+  if (currentJob.accepted_worker_id !== user.id) {
+    throw new Error("Only the selected worker can complete this job.");
   }
 
-  if (currentJob.poster_id !== user.id) {
-    throw new Error("Only the poster or selected worker can complete this job.");
-  }
-
-  const { data, error } = await supabase
-    .from("jobs")
-    .update({ status: "completed" })
-    .eq("id", id)
-    .eq("poster_id", user.id)
-    .eq("status", "in_progress")
-    .select(JOB_DETAIL_FIELDS)
-    .maybeSingle();
-
+  const { data, error } = await supabase.rpc("complete_job_as_worker", { p_job_id: id });
   if (error) throw error;
-  if (!data) throw new Error("No job was completed. This may be a database/RLS issue.");
-  return data;
+  const completed = Array.isArray(data) ? data[0] : data;
+  if (!completed || completed.status !== "completed") {
+    throw new Error("Job completion was not confirmed. This may be a database/RLS issue.");
+  }
+  return completed as Job;
 }
 
 export async function getMyPostedJobs(): Promise<Job[]> {

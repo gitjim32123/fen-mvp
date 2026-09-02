@@ -550,7 +550,6 @@ export default function MyJobsScreen() {
               onCancel={() => handleCancelPostedJob(job)}
               onRemove={() => handleRemovePostedJob(job)}
               onOpenChat={job.accepted_worker_id ? () => handleOpenPostedChat(job) : undefined}
-              onComplete={job.status === "in_progress" ? () => handleCompleteActiveJob(job) : undefined}
             />
           ))
         )}
@@ -603,6 +602,7 @@ export default function MyJobsScreen() {
                 busy={busyJobId === app.job_id}
                 detailLines={getSelectedJobDetails(job)}
                 onOpenChat={() => handleOpenChat(app)}
+                onComplete={job?.status === "in_progress" ? () => handleCompleteActiveJob(job) : undefined}
                 onLeave={job?.status !== "completed" && job?.status !== "cancelled" ? () => handleLeaveSelectedJob(app) : undefined}
               />
             );

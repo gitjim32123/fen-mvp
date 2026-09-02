@@ -4,6 +4,29 @@ import { resolve } from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
 
+const lifecycleBoundaryMigration = readFileSync(
+  resolve("supabase/migrations/20260902180000_enforce_lifecycle_rpc_boundaries.sql"),
+  "utf8"
+);
+
+assert.match(lifecycleBoundaryMigration, /drop policy if exists "applications insertable by worker"/i);
+assert.match(lifecycleBoundaryMigration, /drop policy if exists "applications_insert_worker"/i);
+assert.match(lifecycleBoundaryMigration, /drop policy if exists "applications updateable by worker or poster"/i);
+assert.match(lifecycleBoundaryMigration, /drop policy if exists "messages_insert_participants"/i);
+assert.match(lifecycleBoundaryMigration, /drop policy if exists "messages_insert_requires_active_job"/i);
+assert.match(lifecycleBoundaryMigration, /jobs_worker_only_completion_guard/i);
+assert.match(lifecycleBoundaryMigration, /auth\.uid\(\) is distinct from old\.accepted_worker_id/i);
+
+const jobDetailSource = readFileSync(resolve("app/app/job/[id].tsx"), "utf8");
+assert.match(jobDetailSource, /\{isSelectedWorker && \(job as any\)\?\.status === "in_progress"/);
+assert.doesNotMatch(jobDetailSource, /\{\(isPoster \|\| isSelectedWorker\).*status === "in_progress"/);
+
+const myJobsSource = readFileSync(resolve("app/app/my-jobs.tsx"), "utf8");
+assert.match(
+  myJobsSource,
+  /onComplete=\{job\?\.status === "in_progress" \? \(\) => handleCompleteActiveJob\(job\)/
+);
+
 function loadJobs(supabase) {
   const sourcePath = resolve("lib/jobs.ts");
   const source = readFileSync(sourcePath, "utf8");
@@ -115,21 +138,18 @@ function jobQuery(currentJob, completedJob, calls) {
     accepted_worker_id: "worker-1",
     status: "in_progress",
   };
-  const completed = { ...currentJob, status: "completed" };
   const supabase = {
     auth: { getUser: async () => ({ data: { user: { id: "poster-1" } } }) },
     from(table) {
       calls.push(["from", table]);
-      return jobQuery(currentJob, completed, calls);
+      return jobQuery(currentJob, null, calls);
     },
     rpc() {
-      throw new Error("Poster completion must preserve the existing table-update path.");
+      throw new Error("Poster completion must not call the worker RPC.");
     },
   };
-  const result = await loadJobs(supabase).completeJob("job-1");
-  assert.equal(result, completed);
-  assert.equal(calls.some(([name, values]) => name === "update" && values.status === "completed"), true);
-  assert.equal(calls.some((call) => call[0] === "eq" && call[1] === "status" && call[2] === "in_progress"), true);
+  await assert.rejects(loadJobs(supabase).completeJob("job-1"), /Only the selected worker/);
+  assert.equal(calls.some(([name]) => name === "update"), false);
 }
 
 {
@@ -152,7 +172,7 @@ function jobQuery(currentJob, completedJob, calls) {
   };
   await assert.rejects(
     loadJobs(supabase).completeJob("job-1"),
-    /Only the poster or selected worker/
+    /Only the selected worker/
   );
   assert.equal(calls.some(([name]) => name === "update"), false);
 }
