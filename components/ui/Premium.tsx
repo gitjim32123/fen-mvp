@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { router } from "expo-router";
 import { useTheme } from "./ThemeProvider";
 import type { Theme } from "./theme";
-import { BrandedScene, BrandMark } from "./BrandedBackground";
+import { BrandedScene } from "./BrandedBackground";
 
 export function Card({ children, style }: { children: ReactNode; style?: object }) {
   const styles = usePremiumStyles();
@@ -71,7 +71,6 @@ export function EmptyState({ title, text }: { title: string; text?: string }) {
     <View style={styles.empty}>
       <View style={styles.emptyArtwork}>
         <BrandedScene variant="community" compact />
-        <BrandMark size={64} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {text ? <Text style={styles.emptyText}>{text}</Text> : null}
@@ -153,7 +152,6 @@ export function LoadingState({
       {!compact ? (
         <View style={styles.loadingArtwork}>
           <BrandedScene variant="quiet" compact />
-          <BrandMark size={56} subtle />
         </View>
       ) : null}
       <ActivityIndicator size={compact ? "small" : "large"} color={theme.colors.accent} />
@@ -226,7 +224,8 @@ function createStyles(theme: Theme) {
   headerMotifLine: {
     width: 36,
     height: 1,
-    backgroundColor: theme.colors.communityLineStrong,
+    backgroundColor: theme.colors.fenMotifPrimary,
+    opacity: 0.18,
     transform: [{ rotate: "-12deg" }],
   },
   headerMotifNode: {
@@ -234,7 +233,8 @@ function createStyles(theme: Theme) {
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: theme.colors.communityNode,
+    backgroundColor: theme.colors.fenMotifSecondary,
+    opacity: 0.34,
   },
   headerMotifNodeStart: {
     left: 0,
@@ -403,8 +403,8 @@ function createStyles(theme: Theme) {
     padding: theme.spacing.lg,
   },
   loadingArtwork: {
-    width: 96,
-    height: 96,
+    width: 112,
+    height: 112,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
