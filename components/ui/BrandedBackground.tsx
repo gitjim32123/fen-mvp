@@ -1,6 +1,6 @@
 import { ReactNode, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { useTheme } from "./ThemeProvider";
 import type { Theme } from "./theme";
 
@@ -87,67 +87,44 @@ export function FenCommunityMotif({
     >
       <Svg width="100%" height="100%" viewBox="0 0 320 300">
         <Path
-          d="M58 171 C37 102 75 34 145 17"
-          fill="none"
-          stroke={theme.colors.fenMotifNeutral}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-        <Path
-          d="M207 38 C258 64 284 116 276 169"
-          fill="none"
+          d="M160 284 C148 247 123 214 101 184 C78 153 76 111 92 78 C108 45 141 27 177 29 C215 31 243 58 250 93 C258 130 239 158 213 178 C193 194 177 226 160 284 Z M160 75 C136 75 118 94 118 119 C118 145 136 164 160 164 C185 164 204 145 204 119 C204 94 185 75 160 75 Z"
+          fill={theme.colors.fenMotifPrimary}
+          fillOpacity="0.58"
           stroke={theme.colors.fenMotifPrimary}
-          strokeWidth="1.5"
-          strokeLinecap="round"
+          strokeWidth={compact ? 5 : 3.2}
+          strokeLinejoin="round"
+          fillRule="evenodd"
+          clipRule="evenodd"
         />
 
         <Path
-          d="M160 258 C143 231 100 186 100 130 C100 88 127 58 160 58 C193 58 220 88 220 130 C220 186 177 231 160 258 Z"
-          fill="none"
-          stroke={theme.colors.fenMotifPrimary}
-          strokeWidth={compact ? 4 : 2.4}
-          strokeLinejoin="round"
-        />
-        <Circle cx="160" cy="130" r="29" fill="none" stroke={theme.colors.fenMotifPrimary} strokeWidth={compact ? 4 : 2.4} />
-
-        <Path
-          d="M160 224 C151 192 177 169 166 135 C155 101 181 79 190 40"
+          d="M160 256 C145 218 155 187 176 160 C198 132 205 99 190 68 C182 50 193 35 207 23"
           fill="none"
           stroke={theme.colors.fenMotifSecondary}
-          strokeWidth={compact ? 4.5 : 2.8}
+          strokeWidth={compact ? 7 : 4.8}
           strokeLinecap="round"
         />
         <Path
-          d="M168 114 C145 109 137 92 140 77 C161 80 174 94 168 114 Z"
-          fill="none"
+          d="M173 177 C145 173 132 151 136 132 C160 136 178 152 173 177 Z"
+          fill={theme.colors.fenMotifSecondary}
           stroke={theme.colors.fenMotifSecondary}
-          strokeWidth={compact ? 3.5 : 2.2}
+          strokeWidth={compact ? 3.5 : 2}
           strokeLinejoin="round"
         />
         <Path
-          d="M178 83 C189 63 207 60 220 67 C211 87 195 96 178 83 Z"
-          fill="none"
+          d="M179 132 C194 105 218 101 235 111 C223 137 201 149 179 132 Z"
+          fill={theme.colors.fenMotifSecondary}
           stroke={theme.colors.fenMotifSecondary}
-          strokeWidth={compact ? 3.5 : 2.2}
+          strokeWidth={compact ? 3.5 : 2}
           strokeLinejoin="round"
         />
         <Path
-          d="M174 153 C194 138 212 142 223 153 C207 168 188 171 174 153 Z"
-          fill="none"
+          d="M190 78 C166 72 157 53 162 37 C184 42 197 57 190 78 Z"
+          fill={theme.colors.fenMotifSecondary}
           stroke={theme.colors.fenMotifSecondary}
-          strokeWidth={compact ? 3.5 : 2.2}
+          strokeWidth={compact ? 3.5 : 2}
           strokeLinejoin="round"
         />
-
-        <Path
-          d="M190 40 C222 53 241 68 264 86"
-          fill="none"
-          stroke={theme.colors.fenMotifPrimary}
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
-        <Circle cx="264" cy="86" r={compact ? 6 : 4.5} fill={theme.colors.fenMotifSecondary} />
-        <Circle cx="220" cy="67" r={compact ? 4 : 3} fill={theme.colors.fenMotifPrimary} />
       </Svg>
     </View>
   );
@@ -166,27 +143,25 @@ export function TabBotanicalFlourish() {
     >
       <Svg width="38" height="38" viewBox="0 0 38 38">
         <Path
-          d="M4 23 C2 14 7 5 16 2 C24 0 32 4 36 11"
+          d="M5 23 C3 15 7 7 14 3 C20 0 27 2 32 7"
           fill="none"
           stroke={theme.colors.fenMotifPrimary}
-          strokeWidth="0.9"
+          strokeWidth="1.2"
           strokeLinecap="round"
         />
         <Path
-          d="M14 31 C13 25 18 23 17 18 C16 14 20 11 21 7"
+          d="M14 31 C12 25 17 22 16 17 C15 13 19 10 20 6"
           fill="none"
           stroke={theme.colors.fenMotifSecondary}
-          strokeWidth="1.1"
+          strokeWidth="1.4"
           strokeLinecap="round"
         />
         <Path
-          d="M19 17 C24 13 28 14 30 17 C26 21 22 21 19 17 Z"
-          fill="none"
+          d="M18 17 C23 13 28 14 30 17 C26 21 22 21 18 17 Z"
+          fill={theme.colors.fenMotifSecondary}
           stroke={theme.colors.fenMotifSecondary}
-          strokeWidth="0.9"
+          strokeWidth="0.8"
         />
-        <Circle cx="32" cy="9" r="1.5" fill={theme.colors.fenMotifSecondary} />
-        <Path d="M21 7 L32 9" stroke={theme.colors.fenMotifPrimary} strokeWidth="0.7" />
       </Svg>
     </View>
   );
