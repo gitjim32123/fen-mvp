@@ -50,6 +50,21 @@ npm start
 
 The app talks to `route-ai-agent` through `EXPO_PUBLIC_ROUTE_AI_AGENT_BASE_URL`.
 
+For local web development, start both routing processes from the sibling
+`route-ai-agent` checkout before Expo. Activate that repository's Python 3.12
+environment first so its API start script does not fall back to another system
+Python:
+
+```powershell
+cd ..\route-ai-agent
+.\.venv\Scripts\Activate.ps1
+.\scripts\start-otp.ps1
+.\scripts\start-api.ps1
+```
+
+The API health check alone does not prove route calculation is available: OTP
+must also be listening on the configured OTP URL (normally `127.0.0.1:8080`).
+
 Current FEN UI surfaces only:
 
 - Walk
