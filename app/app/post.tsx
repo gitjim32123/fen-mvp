@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
@@ -16,6 +16,11 @@ import { isValidPostcodeDistrict, normalizePostcodeDistrict } from "../../lib/po
 import { useTheme } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
 import { BrandedScene } from "../../components/ui/BrandedBackground";
+import {
+  applyJobSuggestion,
+  isLatestSuggestionRequest,
+  requestJobSuggestion,
+} from "../../lib/jobSuggestions";
 
 type Urgency = "Need now" | "Today" | "Flexible";
 
@@ -197,6 +202,9 @@ export default function PostScreen() {
   const [travelEstimateStatus, setTravelEstimateStatus] = useState<string | null>(null);
   const [titleSuggestionsVisible, setTitleSuggestionsVisible] = useState(false);
   const [activeTitleSuggestion, setActiveTitleSuggestion] = useState(0);
+  const mountedRef = useRef(false);
+  const latestSuggestionRequestIdRef = useRef(0);
+  const suggestionRequestInFlightRef = useRef<{ id: number; promise: Promise<void> } | null>(null);
 
   const showPostcodes = needsTravelPostcodes(detectedCategory, title, description);
   const titleSuggestions = useMemo(() => suggestTitles(title), [title]);
@@ -209,6 +217,14 @@ export default function PostScreen() {
       setPosting(false);
     }, [])
   );
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      latestSuggestionRequestIdRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -236,28 +252,6 @@ export default function PostScreen() {
     } else {
       setDetectedCategory("Other");
     }
-  }, [title, categoryOverridden]);
-
-  useEffect(() => {
-    if (!title.trim() || title.trim().length < 4) return;
-    if (description.trim() && budget.trim() && aiSuggested) return;
-    const timer = setTimeout(() => {
-      const detected = detectCategory(title);
-      if (detected) {
-        if (!description.trim()) {
-          setDescription(detected.description);
-        }
-        if (!budget.trim()) {
-          const budgetVal = suggestBudget(detected.category, title, detected.budget);
-          setBudget(String(budgetVal));
-        }
-        if (!categoryOverridden) {
-          setDetectedCategory(detected.category);
-        }
-        setAiSuggested(true);
-      }
-    }, 800);
-    return () => clearTimeout(timer);
   }, [title, categoryOverridden]);
 
   useEffect(() => {
@@ -345,34 +339,86 @@ export default function PostScreen() {
       }
     : null;
 
-  async function handleAiSuggest() {
+  function handleTitleChange(text: string) {
+    latestSuggestionRequestIdRef.current += 1;
+    suggestionRequestInFlightRef.current = null;
+    setAiSuggesting(false);
+    setTitle(text);
+    setTitleSuggestionsVisible(true);
+    setAiSuggested(false);
+  }
+
+  function handleAiSuggest() {
     if (!title.trim()) {
       setPostError("Enter a title first so FEN can suggest details.");
       Alert.alert("Enter a title first", "FEN needs a job title to suggest a description and budget.");
       return;
     }
+    if (
+      suggestionRequestInFlightRef.current &&
+      suggestionRequestInFlightRef.current.id === latestSuggestionRequestIdRef.current
+    ) return;
+
+    const requestId = ++latestSuggestionRequestIdRef.current;
+    const requestedTitle = title.trim();
+    const currentDescription = description;
+    const currentBudget = budget;
     setPostError(null);
     setAiSuggesting(true);
-    await new Promise((r) => setTimeout(r, 600));
-    const detected = detectCategory(title);
-    if (detected) {
-      const budgetVal = suggestBudget(detected.category, title, detected.budget, travelEstimate?.miles);
-      setDescription(detected.description);
-      setBudget(String(budgetVal));
-      setDetectedCategory(detected.category);
-      setCategoryOverridden(false);
-      setAiSuggested(true);
-    } else {
-      setDescription("");
-      setBudget("");
-      setAiSuggested(false);
-      setPostError("No suggestion available. Try a more specific job title.");
-      Alert.alert("No suggestion available", "Try a more specific job title like 'Help move a sofa' or 'Garden tidy-up'.");
-    }
-    setAiSuggesting(false);
+
+    const request = (async () => {
+      try {
+        const suggestion = await requestJobSuggestion(
+          { title: requestedTitle, category: detectedCategory },
+          async ({ title: suggestionTitle }) => {
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            const detected = detectCategory(suggestionTitle);
+            if (!detected) return null;
+            return {
+              ...detected,
+              budget: suggestBudget(
+                detected.category,
+                suggestionTitle,
+                detected.budget,
+                travelEstimate?.miles
+              ),
+            };
+          }
+        );
+        if (!mountedRef.current || !isLatestSuggestionRequest(requestId, latestSuggestionRequestIdRef.current)) return;
+
+        const applied = applyJobSuggestion(
+          { description: currentDescription, budget: currentBudget },
+          suggestion
+        );
+        setDescription(applied.description);
+        setBudget(applied.budget);
+        setDetectedCategory(suggestion.category);
+        setCategoryOverridden(false);
+        setAiSuggested(!currentDescription.trim() || !currentBudget.trim());
+      } catch (error) {
+        if (!mountedRef.current || !isLatestSuggestionRequest(requestId, latestSuggestionRequestIdRef.current)) return;
+        const message = error instanceof Error ? error.message : "Suggestions are unavailable right now.";
+        setAiSuggested(false);
+        setPostError(message);
+        Alert.alert("Suggestion unavailable", message);
+      } finally {
+        if (isLatestSuggestionRequest(requestId, latestSuggestionRequestIdRef.current)) {
+          setAiSuggesting(false);
+        }
+        if (suggestionRequestInFlightRef.current?.id === requestId) {
+          suggestionRequestInFlightRef.current = null;
+        }
+      }
+    })();
+
+    suggestionRequestInFlightRef.current = { id: requestId, promise: request };
   }
 
   function applyTitleSuggestion(suggestedTitle: string) {
+    latestSuggestionRequestIdRef.current += 1;
+    suggestionRequestInFlightRef.current = null;
+    setAiSuggesting(false);
     const detected = detectCategory(suggestedTitle);
     setTitle(suggestedTitle);
     setTitleSuggestionsVisible(false);
@@ -596,8 +642,7 @@ export default function PostScreen() {
         onFocus={() => setTitleSuggestionsVisible(true)}
         onBlur={() => setTitleSuggestionsVisible(false)}
         onChangeText={(text: string) => {
-          setTitle(text);
-          setTitleSuggestionsVisible(true);
+          handleTitleChange(text);
           setActiveTitleSuggestion(0);
         }}
         onKeyPress={({ nativeEvent }: { nativeEvent: { key: string } }) => {

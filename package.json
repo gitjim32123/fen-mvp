@@ -10,10 +10,11 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "audit:unused": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
-    "test": "npm run test:route-quotes && npm run test:profitability && npm run test:job-matching && npm run test:map-privacy && npm run test:applications && npm run test:job-lifecycle",
+    "test": "npm run test:route-quotes && npm run test:profitability && npm run test:job-matching && npm run test:job-suggestions && npm run test:map-privacy && npm run test:applications && npm run test:job-lifecycle",
     "test:route-quotes": "node scripts/test-route-quotes.mjs",
     "test:profitability": "node scripts/test-profitability.mjs",
     "test:job-matching": "node scripts/test-job-matching.mjs",
+    "test:job-suggestions": "node scripts/test-job-suggestions.mjs",
     "test:map-privacy": "node scripts/test-map-privacy.mjs",
     "test:applications": "node scripts/test-applications.mjs",
     "test:job-lifecycle": "node scripts/test-job-lifecycle.mjs"
