@@ -46,6 +46,29 @@ npm run ios
 npm start
 ```
 
+## Beta deployment
+
+The web beta uses the existing EAS Hosting project configured in `app.json`.
+Its stable URL is `https://fen--beta.expo.app`, and the preview environment
+points route requests at `https://141-147-109-169.sslip.io`.
+
+Keep Supabase, route feature flags, task durations, and map settings in the EAS
+`preview` environment. Before uploading, export a fresh static build with those
+preview values available to Expo, then deploy that exact output:
+
+```sh
+npx expo export --platform web --clear
+eas deploy --export-dir dist --environment preview
+```
+
+Do not run `eas deploy` against an existing `dist` directory without rebuilding
+it: EAS Hosting can upload that older export, including stale embedded public
+environment values.
+
+The route API must include `https://fen--beta.expo.app` in
+`CORS_ALLOW_ORIGINS`. Verify the browser preflight after every hostname or alias
+change; direct `/health` success does not prove browser access.
+
 ## Route AI Integration
 
 The app talks to `route-ai-agent` through `EXPO_PUBLIC_ROUTE_AI_AGENT_BASE_URL`.
