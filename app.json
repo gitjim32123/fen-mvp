@@ -3,6 +3,14 @@
     "name": "FEN",
     "slug": "fen",
     "version": "1.0.0",
+    "ios": {
+      "bundleIdentifier": "com.jimjam12321.fen",
+      "buildNumber": "1"
+    },
+    "android": {
+      "package": "com.jimjam12321.fen",
+      "versionCode": 1
+    },
     "orientation": "portrait",
     "icon": "./assets/images/fen-app-icon.png",
     "userInterfaceStyle": "dark",
@@ -21,7 +29,15 @@
     ],
     "plugins": [
       "expo-video",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow FEN to access photos you choose for job listings.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "extra": {
       "eas": {
