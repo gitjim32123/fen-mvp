@@ -1,12 +1,11 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { ThemeProvider, useTheme } from '../components/ui/ThemeProvider';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const NATIVE_INTRO_FALLBACK_MS = 30000;
+const INTRO_FALLBACK_MS = 30000;
 
 function AppShell() {
   const theme = useTheme();
@@ -25,28 +24,19 @@ function AppShell() {
   );
 }
 
-function WebAppShell() {
-  useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
-  }, []);
-
-  return <AppShell />;
-}
-
 export default function RootLayout() {
   return (
     <ThemeProvider>
-      {Platform.OS === 'web' ? <WebAppShell /> : <NativeIntroShell />}
+      <IntroShell />
     </ThemeProvider>
   );
 }
 
-function NativeIntroShell() {
+function IntroShell() {
   const theme = useTheme();
   const { useCallback, useEffect, useRef, useState } = require('react');
   const { useVideoPlayer, VideoView } = require('expo-video');
   const { useEventListener } = require('expo');
-
   const [videoHasFinished, setVideoHasFinished] = useState(false);
   const splashHiddenRef = useRef(false);
   const introFinishedRef = useRef(false);
@@ -64,7 +54,8 @@ function NativeIntroShell() {
     require('../assets/images/fen_intro.mp4'),
     (p: import('expo-video').VideoPlayer) => {
       p.loop = false;
-      p.muted = false;
+      // Browsers only permit reliable autoplay when media is muted.
+      p.muted = Platform.OS === 'web';
       p.timeUpdateEventInterval = 0.25;
       p.play();
     }
@@ -72,14 +63,19 @@ function NativeIntroShell() {
 
   useEffect(() => {
     if (videoHasFinished) return;
-    const timer = setTimeout(finishIntro, NATIVE_INTRO_FALLBACK_MS);
+    const timer = setTimeout(finishIntro, INTRO_FALLBACK_MS);
     return () => clearTimeout(timer);
   }, [finishIntro, videoHasFinished]);
 
   useEventListener(player, 'statusChange', ({ status }: { status: string }) => {
-    if (status === 'readyToPlay' && !splashHiddenRef.current) {
-      splashHiddenRef.current = true;
-      SplashScreen.hideAsync().catch(() => {});
+    if (status === 'readyToPlay') {
+      if (!splashHiddenRef.current) {
+        splashHiddenRef.current = true;
+        SplashScreen.hideAsync().catch(() => {});
+      }
+      if (!introFinishedRef.current) {
+        player.play();
+      }
     }
     if (status === 'error') {
       finishIntro();
