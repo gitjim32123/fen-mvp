@@ -5,7 +5,10 @@
     "version": "1.0.0",
     "ios": {
       "bundleIdentifier": "com.jimjam12321.fen",
-      "buildNumber": "1"
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.jimjam12321.fen",
