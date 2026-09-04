@@ -1,5 +1,6 @@
-import BrowseMapBase, { type BrowseMapProps } from "./BrowseMapBase";
+import NativeStreetBrowseMap from "./NativeStreetBrowseMap";
+import type { BrowseMapProps } from "./BrowseMapBase";
 
 export default function NativeBrowseMap(props: BrowseMapProps) {
-  return <BrowseMapBase {...props} jobs={props.jobs.filter(Boolean)} />;
+  return <NativeStreetBrowseMap {...props} jobs={props.jobs.filter(Boolean)} />;
 }
