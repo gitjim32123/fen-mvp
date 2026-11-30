@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressa
 import { router } from "expo-router";
 import { signUp } from "../../lib/auth";
 import { TrustBanner } from "../../components/ui/Premium";
+import { WelcomeVideo } from "../../components/ui/WelcomeVideo";
 import { useTheme, useThemeMode } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
 import type { TransportMode } from "../../lib/types";
@@ -77,6 +78,8 @@ export default function SignUpScreen() {
 
         <Text style={styles.title}>Register</Text>
         <Text style={styles.subtitle}>Fast Earn Nearby connects people who need quick local help with people nearby who can help.</Text>
+
+        <WelcomeVideo />
 
         <View style={styles.appearanceRow}>
           <Text style={styles.appearanceText}>Dark mode</Text>

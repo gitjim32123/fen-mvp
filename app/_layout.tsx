@@ -1,11 +1,6 @@
 import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { Platform, StyleSheet, View } from 'react-native';
 import { ThemeProvider, useTheme } from '../components/ui/ThemeProvider';
-
-SplashScreen.preventAutoHideAsync().catch(() => {});
-
-const INTRO_FALLBACK_MS = 30000;
+import { StartupIntro } from '../components/ui/StartupIntro';
 
 function AppShell() {
   const theme = useTheme();
@@ -27,95 +22,9 @@ function AppShell() {
 export default function RootLayout() {
   return (
     <ThemeProvider>
-      <IntroShell />
+      <StartupIntro>
+        <AppShell />
+      </StartupIntro>
     </ThemeProvider>
   );
 }
-
-function IntroShell() {
-  const theme = useTheme();
-  const { useCallback, useEffect, useRef, useState } = require('react');
-  const { useVideoPlayer, VideoView } = require('expo-video');
-  const { useEventListener } = require('expo');
-  const [videoHasFinished, setVideoHasFinished] = useState(false);
-  const splashHiddenRef = useRef(false);
-  const introFinishedRef = useRef(false);
-  const finishIntro = useCallback(() => {
-    if (introFinishedRef.current) return;
-    introFinishedRef.current = true;
-    if (!splashHiddenRef.current) {
-      splashHiddenRef.current = true;
-      SplashScreen.hideAsync().catch(() => {});
-    }
-    setVideoHasFinished(true);
-  }, []);
-
-  const player = useVideoPlayer(
-    require('../assets/images/fen_intro.mp4'),
-    (p: import('expo-video').VideoPlayer) => {
-      p.loop = false;
-      // Browsers only permit reliable autoplay when media is muted.
-      p.muted = Platform.OS === 'web';
-      p.timeUpdateEventInterval = 0.25;
-      p.play();
-    }
-  );
-
-  useEffect(() => {
-    if (videoHasFinished) return;
-    const timer = setTimeout(finishIntro, INTRO_FALLBACK_MS);
-    return () => clearTimeout(timer);
-  }, [finishIntro, videoHasFinished]);
-
-  useEventListener(player, 'statusChange', ({ status }: { status: string }) => {
-    if (status === 'readyToPlay') {
-      if (!splashHiddenRef.current) {
-        splashHiddenRef.current = true;
-        SplashScreen.hideAsync().catch(() => {});
-      }
-      if (!introFinishedRef.current) {
-        player.play();
-      }
-    }
-    if (status === 'error') {
-      finishIntro();
-    }
-  });
-
-  useEventListener(player, 'playToEnd', finishIntro);
-
-  useEventListener(player, 'timeUpdate', ({ currentTime }: { currentTime: number }) => {
-    const duration = player.duration ?? 0;
-    if (!videoHasFinished && duration > 0 && currentTime >= duration - 0.1) {
-      finishIntro();
-    }
-  });
-  if (!videoHasFinished) {
-    return (
-      <View style={[styles.container, { backgroundColor: theme.colors.bgDeep }]}>
-        <VideoView
-          style={styles.video}
-          player={player}
-          contentFit="contain"
-          nativeControls={false}
-          fullscreenOptions={{ enable: false }}
-          allowsPictureInPicture={false}
-        />
-      </View>
-    );
-  }
-
-  return <AppShell />;
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  video: {
-    width: '100%',
-    height: '100%',
-  },
-});

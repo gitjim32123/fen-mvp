@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { signIn } from "../../lib/auth";
 import { supabase } from "../../lib/supabase";
 import { TrustBanner } from "../../components/ui/Premium";
+import { WelcomeVideo } from "../../components/ui/WelcomeVideo";
 import { useTheme, useThemeMode } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
 
@@ -122,6 +123,7 @@ export default function SignInScreen() {
 
         <Text style={styles.title}>Sign in</Text>
         <Text style={styles.subtitle}>Fast Earn Nearby connects local jobs with nearby people who can help.</Text>
+        <WelcomeVideo />
 
         <View style={styles.appearanceRow}>
           <Text style={styles.appearanceText}>Dark mode</Text>
