@@ -39,6 +39,22 @@ export async function geocodePostcodeArea(postcode: string): Promise<PostcodePoi
   return district ? geocodePostcode(district) : null;
 }
 
+export async function reverseGeocodePostcodeArea({ latitude, longitude }: PostcodePoint): Promise<string | null> {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+
+  // Send only an approximate point, and retain the outward code, not the full postcode.
+  const url = `https://api.postcodes.io/postcodes?lon=${longitude.toFixed(3)}&lat=${latitude.toFixed(3)}&limit=1`;
+  try {
+    const response = await fetchWithTimeout(url);
+    if (!response.ok) return null;
+    const json = await response.json();
+    const outcode = json?.result?.[0]?.outcode;
+    return typeof outcode === "string" && /^[A-Z]{1,2}\d[A-Z\d]?$/.test(outcode) ? outcode : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getCurrentGpsPoint(): Promise<PostcodePoint | null> {
   const geolocation = typeof navigator !== "undefined" ? navigator.geolocation : undefined;
   if (!geolocation) return null;

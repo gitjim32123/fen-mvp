@@ -161,7 +161,10 @@ export async function sendMessage(conversationId: string, jobId: string, body: s
   if (!user) throw new Error("Not signed in");
 
   const conversation = await getConversation(conversationId);
-  const resolvedJobId = jobId || conversation.job_id;
+  if (jobId && jobId !== conversation.job_id) {
+    throw new Error("The conversation does not belong to this job.");
+  }
+  const resolvedJobId = conversation.job_id;
   const lifecycle = getConversationLifecycle(conversation, user.id);
   if (!lifecycle.isActive) {
     throw new Error(lifecycle.reason);

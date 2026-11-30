@@ -94,8 +94,11 @@ Current FEN UI surfaces only:
 - Bicycle
 - Car
 - Bus
+- Train
 
-Train and combined public transport modes are intentionally not exposed in this MVP UI.
+Train uses the backend's regional scheduled rail graph. The separate combined
+public transport API mode is not an additional UI row. See the sibling backend's
+`docs/current-free-transit.md` for coverage, startup and fare limitations.
 
 Route quotes and profitability are shown on job detail when enabled. Job matching is shown on the worker browse list when enabled. Matching uses provisional timing for jobs without an agreed start time:
 
@@ -138,7 +141,7 @@ npx --no-install expo-doctor
 
 ## Known Limitations
 
-- No train or combined public-transport UI in FEN yet.
+- No separate combined public-transport UI; bus and train are compared separately.
 - No automatic accept/apply decisions are made inside FEN.
 - FEN does not calculate route costs, profitability, or matching scores locally.
 - Job photo upload requires the `job-photos` bucket, `job_photos` table, and policies to be deployed.

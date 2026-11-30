@@ -143,8 +143,8 @@ export default function SignInScreen() {
           FEN does not process payments in this MVP. Any payment is agreed directly between users.
         </TrustBanner>
 
-        <TextInput placeholder="Email" placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} editable={!loading} />
-        <TextInput placeholder="Password" placeholderTextColor={theme.colors.placeholder} style={styles.input} secureTextEntry value={password} onChangeText={setPassword} editable={!loading} />
+        <TextInput placeholder="Email" accessibilityLabel="Email" autoComplete="username" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} editable={!loading} />
+        <TextInput placeholder="Password" accessibilityLabel="Password" autoComplete="current-password" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} secureTextEntry value={password} onChangeText={setPassword} editable={!loading} />
 
         {resetOpen ? (
           <View style={styles.resetPanel}>
@@ -159,6 +159,9 @@ export default function SignInScreen() {
             </View>
             <TextInput
               placeholder="Account email"
+              accessibilityLabel="Account email"
+              autoComplete="email"
+              autoCorrect={false}
               placeholderTextColor={theme.colors.placeholder}
               style={styles.input}
               autoCapitalize="none"

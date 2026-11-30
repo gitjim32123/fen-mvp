@@ -4,6 +4,8 @@ This directory contains the proposed database closure for the active FEN app.
 
 These files are not applied automatically by the app. Review them against the target project before running future migrations.
 
+The 2026-11-20 read-only recovery audit confirmed all ten required RPC names and all three deployed migrations. The lifecycle boundary migration is recorded remotely as `20260902185346`; its SQL exactly matched the former local `20260902180000` file, so the local filename now matches the deployed identity. Do not apply it again. See `../../_audit/RECOVERY-REPORT.md` for production privacy findings and remaining staging tests. These migrations extend an existing schema; they are not a complete empty-database bootstrap.
+
 The linked `FEN!` project already records migration `20260629193000`, with the
 older policy/RPC definitions that were deployed at that time. Do not edit or
 reapply that migration in place. Migration `20260831233000` is the forward-only
@@ -42,3 +44,9 @@ Do not apply these artifacts directly to production without reviewing current li
 - If helper behavior regresses, restore the saved prior function definitions.
 - If job photo upload must be disabled, remove or disable the app feature first, then drop the `job_photos` policies/table and `job-photos` bucket only after confirming no referenced objects remain.
 - If application reopening behaves unexpectedly, restore `reopen_job_with_application_reset` first; do not manually update production application rows without a targeted backup.
+
+## November 20 privacy migrations
+
+The three migrations cover profile owner/column boundaries, private job locations, and null-safe confirmation/message-job boundaries. After staging verification and a fresh encrypted backup, all three were approved and deployed to production on 30 November 2026. The client depends on `get_job_worker_travel_area(job_id)`, now verified live. Do not reapply them. See `../../_audit/readiness-20261130/PRODUCTION-ROLLOUT.md` for verification and backup details.
+
+The private-location migration preserves exact data separately and coarsens public jobs composites. Rollback is not simply dropping the private table: first restore the public data and previous grants/functions from a reviewed backup under maintenance controls. Do not run destructive rollback SQL against production without approval.

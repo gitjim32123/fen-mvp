@@ -96,7 +96,7 @@ function IntroShell() {
         <VideoView
           style={styles.video}
           player={player}
-          contentFit="cover"
+          contentFit="contain"
           nativeControls={false}
           fullscreenOptions={{ enable: false }}
           allowsPictureInPicture={false}

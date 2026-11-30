@@ -13,7 +13,7 @@ import {
 } from "./routeAiAgent";
 import { isTransitTimetableUnavailableError, routeQuoteFailureMessage } from "./routeQuotes";
 
-export type JobMatchingMode = "walk" | "bicycle" | "car" | "bus";
+export type JobMatchingMode = "walk" | "bicycle" | "car" | "bus" | "train";
 export type JobMatchStatus = "available" | "partial" | "unavailable";
 export type JobMatchRecommendation = "accept" | "borderline" | "reject" | "unavailable";
 
@@ -53,7 +53,7 @@ export type JobMatchRequestKeyInput = {
   taskDurationMinutes: number;
 };
 
-export const JOB_MATCHING_MODES: JobMatchingMode[] = ["walk", "bicycle", "car", "bus"];
+export const JOB_MATCHING_MODES: JobMatchingMode[] = ["walk", "bicycle", "car", "bus", "train"];
 const NON_TRANSIT_JOB_MATCHING_MODES: JobMatchingMode[] = ["walk", "bicycle", "car"];
 const SUMMARY_SEPARATOR = " \u00B7 ";
 
@@ -183,6 +183,8 @@ export function modeLabel(value?: JobMatchingMode | null) {
       return "Car";
     case "bus":
       return "Bus";
+    case "train":
+      return "Train";
     default:
       return "Unavailable";
   }

@@ -52,9 +52,10 @@ export async function getJob(id: string): Promise<Job> {
     .from("jobs")
     .select(JOB_DETAIL_FIELDS)
     .eq("id", id)
-    .single();
+    .maybeSingle();
 
   if (error) throw error;
+  if (!data) throw new Error("This job is no longer available.");
   return data;
 }
 
@@ -87,7 +88,7 @@ export async function postJob(formData: {
       postcode_district: postcodeDistrict,
       category: formData.category,
       urgency: formData.urgency,
-      tools_supplied: formData.tools_supplied,
+      tools_supplied: formData.tools_supplied ?? false,
       preferred_start_at: formData.preferred_start_at,
       poster_id: user.id,
     }])

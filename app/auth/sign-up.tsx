@@ -90,10 +90,10 @@ export default function SignUpScreen() {
           />
         </View>
 
-        <TextInput placeholder="Display name" placeholderTextColor={theme.colors.placeholder} style={styles.input} value={displayName} onChangeText={setDisplayName} editable={!loading} />
-        <TextInput placeholder="Email" placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} editable={!loading} />
-        <TextInput placeholder="Postcode" placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="characters" value={postcode} onChangeText={setPostcode} editable={!loading} />
-        <TextInput placeholder="Password" placeholderTextColor={theme.colors.placeholder} style={styles.input} secureTextEntry value={password} onChangeText={setPassword} editable={!loading} />
+        <TextInput placeholder="Display name" accessibilityLabel="Display name" autoComplete="off" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} value={displayName} onChangeText={setDisplayName} editable={!loading} />
+        <TextInput placeholder="Email" accessibilityLabel="Email" autoComplete="email" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} editable={!loading} />
+        <TextInput placeholder="Postcode" accessibilityLabel="Postcode" autoComplete="postal-code" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="characters" value={postcode} onChangeText={setPostcode} editable={!loading} />
+        <TextInput placeholder="Password" accessibilityLabel="Password" autoComplete="new-password" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} secureTextEntry value={password} onChangeText={setPassword} editable={!loading} />
         {passwordTooShort ? (
           <Text style={styles.validationText}>Password must be at least 6 characters.</Text>
         ) : null}

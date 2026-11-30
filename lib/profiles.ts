@@ -17,16 +17,12 @@ export async function getProfileDisplayNames(userIds: string[]) {
   return names;
 }
 
-export async function getProfileTravelArea(userId: string): Promise<{ postcode: string | null; transport_mode: TransportMode }> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("postcode,transport_mode")
-    .eq("id", userId)
-    .maybeSingle();
+export async function getProfileTravelArea(jobId: string): Promise<{ postcode: string | null; transport_mode: TransportMode }> {
+  const { data, error } = await supabase.rpc("get_job_worker_travel_area", { p_job_id: jobId });
 
   if (error) throw error;
   return {
-    postcode: data?.postcode || null,
-    transport_mode: data?.transport_mode || "unspecified",
+    postcode: data?.[0]?.postcode || null,
+    transport_mode: data?.[0]?.transport_mode || "unspecified",
   };
 }

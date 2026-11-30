@@ -103,7 +103,7 @@ export default function RouteQuotes({ jobPostcode, fallbackText }: RouteQuotesPr
         <View style={styles.headerTextColumn}>
           <Text style={styles.sectionTitle}>Travel options</Text>
           <Text style={styles.helperText}>
-            {expanded ? "Verified travel details are ready." : "Collapsed. Tap to compare walk, bicycle, car, and bus."}
+            {expanded ? "Verified travel details are ready." : "Collapsed. Tap to compare walk, bicycle, car, bus, and train."}
           </Text>
         </View>
         <Text style={styles.expandText}>{expanded ? "Hide" : "Show"}</Text>
@@ -128,7 +128,7 @@ export default function RouteQuotes({ jobPostcode, fallbackText }: RouteQuotesPr
       ) : readyState && !expanded ? (
         <View style={styles.noticeBox}>
           <Text style={styles.noticeTitle}>Route options ready</Text>
-          <Text style={styles.noticeText}>Show details to compare walk, bicycle, car, and bus options.</Text>
+          <Text style={styles.noticeText}>Show details to compare walk, bicycle, car, bus, and train options.</Text>
         </View>
       ) : readyState ? (
         <>
@@ -181,6 +181,9 @@ function RouteQuoteRow({
         <Text style={styles.quoteValue}>{duration || "Unavailable"}</Text>
         {distance ? <Text style={styles.quoteMeta}>{distance}</Text> : null}
         {cost ? <Text style={styles.quoteCost}>{cost}</Text> : null}
+        {available && !cost && (mode === "bus" || mode === "train") ? (
+          <Text style={styles.quoteMeta}>Fare unavailable</Text>
+        ) : null}
       </View>
     </View>
   );

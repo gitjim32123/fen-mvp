@@ -84,4 +84,51 @@ for (const malformed of [
 assert.equal(suggestions.isLatestSuggestionRequest(3, 3), true);
 assert.equal(suggestions.isLatestSuggestionRequest(2, 3), false);
 
-console.log("job suggestion tests passed");
+const draftPath = resolve("lib/jobDraft.ts");
+const draftCompiled = ts.transpileModule(readFileSync(draftPath, "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+}).outputText;
+const draftExports = {};
+vm.runInNewContext(draftCompiled, { exports: draftExports }, { filename: draftPath });
+const { buildJobDraft, inferJobBudget } = draftExports;
+const now = new Date(2026, 10, 30, 12);
+const dog = buildJobDraft("Can someone walk my dog for half an hour tomorrow afternoon? I can pay ten pounds. I'm in dn11.", now);
+assert.equal(dog.status, "ready");
+assert.equal(dog.title, "Walk my dog for half an hour");
+assert.equal(dog.category, "Dog Walking");
+assert.equal(dog.budget, "10");
+assert.equal(dog.locationPostcode, "DN11");
+assert.equal(dog.preferredTime, "");
+assert.match(dog.description, /tomorrow afternoon/);
+
+const bins = buildJobDraft("Could someone take the bins down tomorrow at 2:30 pm in DN11 8AB? My budget is \u00a312.50.", now);
+assert.equal(bins.title, "Take the bins down");
+assert.equal(bins.category, "Shopping & Errands");
+assert.equal(bins.budget, "12.5");
+assert.equal(bins.locationPostcode, "DN11");
+assert.equal(bins.preferredTime, "2026-12-01T14:30");
+assert.doesNotMatch(bins.description, /8AB/);
+assert.equal(buildJobDraft("Please look out for a parcel.").category, "Shopping & Errands");
+assert.equal(buildJobDraft("Please collect a parcel from DN11 to S80.").locationPostcode, "");
+assert.equal(buildJobDraft("Walk my dog today at 10 am", now).preferredTime, "");
+assert.equal(buildJobDraft("Walk my dog tomorrow at 2 pm or 4 pm", now).preferredTime, "");
+assert.equal(buildJobDraft("Walk my dog tomorrow at 8:90 pm", now).preferredTime, "");
+assert.equal(buildJobDraft("Walk my dog. I can pay twenty-five pounds.").budget, "25");
+for (const budget of ["", "I'll pay roughly 10 pounds", "I'll pay \u00a310-15", "I'll pay \u00a310 or \u00a315", "Can pay 10 pounds per hour", "I don't want to pay \u00a310", "I can pay \u00a32", "The groceries cost \u00a310"]) {
+  assert.equal(buildJobDraft(`Please walk my dog. ${budget}`).budget, "", budget);
+}
+for (const privateDetail of ["at Flat 76", "at 12 Amber Road", "call 07700 900123", "email test@example.com"]) {
+  assert.equal(buildJobDraft(`Please walk my dog ${privateDetail}`).status, "private-details", privateDetail);
+}
+assert.equal(buildJobDraft("  ? ").status, "empty");
+
+assert.equal(inferJobBudget("I'll pay you 20."), "20");
+assert.equal(inferJobBudget("I\u2019ll pay you 20 to take the bins down."), "20");
+assert.equal(inferJobBudget("I can pay twenty."), "20");
+assert.equal(inferJobBudget("My budget is 12.50."), "12.5");
+assert.equal(inferJobBudget("I can pay 20 pounds."), "20");
+for (const description of ["Walk my dog for 20 minutes", "I'll pay you 20 or 25", "I'll pay you 20 to thirty", "I'll pay you 20/hr", "I won't pay you 20", "I'll pay you 20 dollars", "I'll pay you 12.555", "I'll pay you 20. I can pay \u00a325 instead."]) {
+  assert.equal(inferJobBudget(description), "", description);
+}
+
+console.log("job suggestion and draft tests passed");

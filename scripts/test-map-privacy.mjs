@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
 
-function loadTsModule(path, overrides = {}) {
+function loadTsModule(path, overrides = {}, globals = {}) {
   const sourcePath = resolve(path);
   const source = readFileSync(sourcePath, "utf8");
   const compiled = ts.transpileModule(source, {
@@ -14,6 +14,7 @@ function loadTsModule(path, overrides = {}) {
     },
   }).outputText;
   const sandbox = {
+    ...globals,
     exports: {},
     module: { exports: {} },
     require: (name) => {
@@ -27,6 +28,42 @@ function loadTsModule(path, overrides = {}) {
 }
 
 const postcodeDistrictsSandbox = loadTsModule("lib/postcodeDistricts.ts");
+const reverseRequests = [];
+let reverseResponse = { ok: true, json: async () => ({ result: [{ postcode: "DN11 8AA", outcode: "DN11" }] }) };
+let allowBrowserLocation = true;
+const point = { latitude: 53.471234, longitude: -1.104321 };
+const geocoding = loadTsModule("lib/geocoding.ts", { "./postcodeDistricts": postcodeDistrictsSandbox.module.exports }, {
+  AbortController, setTimeout, clearTimeout,
+  navigator: { geolocation: { getCurrentPosition(success, error, options) {
+    assert.equal(options.enableHighAccuracy, false);
+    if (allowBrowserLocation) success({ coords: point });
+    else error({ code: 1 });
+  } } },
+  fetch: async (url) => {
+    reverseRequests.push(new URL(url));
+    return reverseResponse;
+  },
+}).module.exports;
+const browserPoint = await geocoding.getCurrentGpsPoint();
+assert.equal(browserPoint.latitude, point.latitude);
+assert.equal(browserPoint.longitude, point.longitude);
+allowBrowserLocation = false;
+assert.equal(await geocoding.getCurrentGpsPoint(), null);
+assert.equal(reverseRequests.length, 0);
+assert.equal(await geocoding.reverseGeocodePostcodeArea(point), "DN11");
+assert.equal(reverseRequests[0].origin, "https://api.postcodes.io");
+assert.equal(reverseRequests[0].searchParams.get("lat"), "53.471");
+assert.equal(reverseRequests[0].searchParams.get("lon"), "-1.104");
+assert.equal(reverseRequests[0].searchParams.get("limit"), "1");
+assert.equal(await geocoding.reverseGeocodePostcodeArea({ ...point, latitude: NaN }), null);
+assert.equal(reverseRequests.length, 1);
+reverseResponse = { ok: true, json: async () => ({ result: [{ outcode: "DN11 8AA" }] }) };
+assert.equal(await geocoding.reverseGeocodePostcodeArea(point), null);
+reverseResponse = { ok: true, json: async () => ({ result: null }) };
+assert.equal(await geocoding.reverseGeocodePostcodeArea(point), null);
+reverseResponse = { ok: false };
+assert.equal(await geocoding.reverseGeocodePostcodeArea(point), null);
+
 const geocodeCalls = [];
 const mapPrivacySandbox = loadTsModule("lib/mapPrivacy.ts", {
   "./postcodeDistricts": postcodeDistrictsSandbox.module.exports,

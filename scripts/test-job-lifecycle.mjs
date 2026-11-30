@@ -5,7 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 
 const lifecycleBoundaryMigration = readFileSync(
-  resolve("supabase/migrations/20260902180000_enforce_lifecycle_rpc_boundaries.sql"),
+  resolve("supabase/migrations/20260902185346_enforce_lifecycle_rpc_boundaries.sql"),
   "utf8"
 );
 
@@ -175,6 +175,24 @@ function jobQuery(currentJob, completedJob, calls) {
     /Only the selected worker/
   );
   assert.equal(calls.some(([name]) => name === "update"), false);
+}
+
+for (const supplied of [undefined, false, true]) {
+  let inserted;
+  const query = {
+    insert(rows) { inserted = rows[0]; return this; },
+    select() { return this; },
+    async single() { return { data: { id: "new-job" }, error: null }; },
+  };
+  const supabase = {
+    auth: { getUser: async () => ({ data: { user: { id: "poster-1" } } }) },
+    from: () => query,
+  };
+  await loadJobs(supabase).postJob({
+    title: "Test", description: "Test", budget_gbp: 10, postcode: "S80",
+    urgency: "Flexible", tools_supplied: supplied,
+  });
+  assert.equal(inserted.tools_supplied, supplied ?? false);
 }
 
 console.log("Job lifecycle client tests passed.");

@@ -344,7 +344,7 @@ export default function JobDetailScreen() {
           console.warn("Incomplete commitment snapshot found; using legacy fallback estimate.");
         }
         try {
-          const workerProfile = await getProfileTravelArea(acceptedWorkerId);
+          const workerProfile = await getProfileTravelArea(data.id);
           const [workerPoint, jobPoint] = await Promise.all([
             workerProfile.postcode ? geocodePostcodeArea(workerProfile.postcode) : Promise.resolve(null),
             geocodePostcodeArea(safeJobPostcode),
@@ -434,7 +434,7 @@ export default function JobDetailScreen() {
   useEffect(() => {
     const timer = setInterval(() => {
       if (jobPollInFlightRef.current) return;
-      const poll = loadJobState(false, true);
+      const poll = loadJobState(false, false);
       jobPollInFlightRef.current = poll;
       void poll.finally(() => {
         if (jobPollInFlightRef.current === poll) jobPollInFlightRef.current = null;

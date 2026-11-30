@@ -163,7 +163,8 @@ export default function BrowseScreen() {
         setErrorText(null);
         const data = sanitizeJobsForPublicBrowse(await getJobsNearby());
         if (!isCurrentRequest()) return;
-        setJobs(data);
+        // Keep matching inputs stable when a background poll returns the same rows.
+        setJobs((previous) => JSON.stringify(previous) === JSON.stringify(data) ? previous : data);
 
         const profile = await getProfile().catch(() => null);
         const transportMode = profile?.transport_mode || "unspecified";
@@ -187,7 +188,9 @@ export default function BrowseScreen() {
             miles,
           };
         }
-        if (isCurrentRequest()) setTravelByJobId(estimates);
+        if (isCurrentRequest()) {
+          setTravelByJobId((previous) => JSON.stringify(previous) === JSON.stringify(estimates) ? previous : estimates);
+        }
       } catch (err: any) {
         if (!isCurrentRequest()) return;
         setErrorText(err?.message || "Could not load jobs.");

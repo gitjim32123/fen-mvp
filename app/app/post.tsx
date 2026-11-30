@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { launchImageLibraryAsync } from "expo-image-picker";
+import * as Location from "expo-location";
 import { postJob } from "../../lib/jobs";
 import { uploadJobPhotos } from "../../lib/jobPhotos";
 import { supabase } from "../../lib/supabase";
 import { checkJobSafety, scoreBusinessAdRisk } from "../../lib/moderation";
 import { checkRepeatPosting } from "../../lib/spam";
-import { estimateMiles, formatDistanceRange, formatTravelTimeRange, geocodePostcodeArea, roundToFive } from "../../lib/geocoding";
+import { estimateMiles, formatDistanceRange, formatTravelTimeRange, geocodePostcodeArea, getCurrentGpsPoint, reverseGeocodePostcodeArea, roundToFive } from "../../lib/geocoding";
 import { confirmAction } from "../../lib/confirmAction";
 import { FeedbackNotice, LoadingState, SignInRequired } from "../../components/ui/Premium";
 import { CATEGORY_OPTIONS, type JobCategory } from "../../lib/categories";
@@ -16,6 +17,7 @@ import { isValidPostcodeDistrict, normalizePostcodeDistrict } from "../../lib/po
 import { useTheme } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
 import { BrandedScene } from "../../components/ui/BrandedBackground";
+import { buildJobDraft, inferJobBudget } from "../../lib/jobDraft";
 import {
   applyJobSuggestion,
   isLatestSuggestionRequest,
@@ -179,12 +181,17 @@ export default function PostScreen() {
   const [title, setTitle] = useState("");
   const [detectedCategory, setDetectedCategory] = useState<Category>("Other");
   const [description, setDescription] = useState("");
-  const [budget, setBudget] = useState("");
+  const [budgetOverride, setBudgetOverride] = useState<string | null>(null);
   const [locationPostcode, setLocationPostcode] = useState("");
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [fromPostcode, setFromPostcode] = useState("");
   const [toPostcode, setToPostcode] = useState("");
   const [urgency, setUrgency] = useState<Urgency>("Need now");
   const [preferredTime, setPreferredTime] = useState("");
+  const [urgencySelected, setUrgencySelected] = useState(false);
+  const [draftInput, setDraftInput] = useState("");
+  const [draftStatus, setDraftStatus] = useState<{ type: "info" | "warning"; text: string } | null>(null);
   const [toolsSupplied, setToolsSupplied] = useState(true);
   const [posting, setPosting] = useState(false);
   const [aiSuggesting, setAiSuggesting] = useState(false);
@@ -203,11 +210,14 @@ export default function PostScreen() {
   const [titleSuggestionsVisible, setTitleSuggestionsVisible] = useState(false);
   const [activeTitleSuggestion, setActiveTitleSuggestion] = useState(0);
   const mountedRef = useRef(false);
+  const locationRequestRef = useRef(0);
   const latestSuggestionRequestIdRef = useRef(0);
   const suggestionRequestInFlightRef = useRef<{ id: number; promise: Promise<void> } | null>(null);
 
   const showPostcodes = needsTravelPostcodes(detectedCategory, title, description);
   const titleSuggestions = useMemo(() => suggestTitles(title), [title]);
+  const inferredBudget = useMemo(() => inferJobBudget(description), [description]);
+  const budget = budgetOverride ?? inferredBudget;
 
   useFocusEffect(
     useCallback(() => {
@@ -215,6 +225,8 @@ export default function PostScreen() {
       setPostError(null);
       setPostedJobId(null);
       setPosting(false);
+      setLocating(false);
+      return () => { locationRequestRef.current += 1; };
     }, [])
   );
 
@@ -348,6 +360,83 @@ export default function PostScreen() {
     setAiSuggested(false);
   }
 
+  function handleFillDraft() {
+    const draft = buildJobDraft(draftInput);
+    if (draft.status !== "ready") {
+      setDraftStatus({
+        type: "warning",
+        text: draft.status === "private-details"
+          ? "Remove exact addresses, flat numbers and contact details before filling the draft."
+          : "Describe the task first, then try again.",
+      });
+      return;
+    }
+
+    latestSuggestionRequestIdRef.current += 1;
+    suggestionRequestInFlightRef.current = null;
+    setAiSuggesting(false);
+    setAiSuggested(false);
+    setTitleSuggestionsVisible(false);
+    setActiveTitleSuggestion(0);
+    setPostError(null);
+    if (!title.trim()) {
+      setTitle(draft.title);
+      if (!categoryOverridden && draft.category) {
+        setDetectedCategory(draft.category);
+        setCategoryOverridden(true);
+      }
+    }
+    if (!description.trim()) setDescription(draft.description);
+    if (!budget.trim() && draft.budget && (description.trim() || budgetOverride !== null)) setBudgetOverride(draft.budget);
+    if (!locationPostcode.trim() && draft.locationPostcode) handleLocationChange(draft.locationPostcode);
+    if (!preferredTime.trim() && draft.preferredTime) setPreferredTime(draft.preferredTime);
+    if (!urgencySelected) setUrgency("Flexible");
+    setDraftInput("");
+    const rounded = !budget.trim() && draft.budget && roundToFive(Number(draft.budget)) !== Number(draft.budget);
+    setDraftStatus({
+      type: "info",
+      text: `Check the details below and remove anything private before posting.${rounded ? " The budget is rounded to the nearest \u00a35 when posted." : ""}`,
+    });
+  }
+
+  function handleLocationChange(value: string) {
+    locationRequestRef.current += 1;
+    setLocating(false);
+    setLocationError(null);
+    setLocationPostcode(value.toUpperCase());
+  }
+
+  async function handleUseLocation() {
+    const request = ++locationRequestRef.current;
+    const isCurrent = () => mountedRef.current && request === locationRequestRef.current;
+    setLocationError(null);
+    setLocating(true);
+    try {
+      let point;
+      if (Platform.OS === "web") {
+        point = await getCurrentGpsPoint();
+      } else {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (!isCurrent()) return;
+        if (!permission.granted) {
+          setLocationError("Location permission was not granted. You can enter the postcode area instead.");
+          return;
+        }
+        const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        point = coords;
+      }
+      if (!isCurrent()) return;
+      const area = point ? await reverseGeocodePostcodeArea(point) : null;
+      if (!isCurrent()) return;
+      if (area) setLocationPostcode(area);
+      else setLocationError("Couldn't find your postcode area. Check that location is allowed, or enter the area manually.");
+    } catch {
+      if (isCurrent()) setLocationError("Location is unavailable. You can enter the postcode area instead.");
+    } finally {
+      if (isCurrent()) setLocating(false);
+    }
+  }
+
   function handleAiSuggest() {
     if (!title.trim()) {
       setPostError("Enter a title first so FEN can suggest details.");
@@ -392,7 +481,7 @@ export default function PostScreen() {
           suggestion
         );
         setDescription(applied.description);
-        setBudget(applied.budget);
+        if (applied.budget !== currentBudget) setBudgetOverride((value) => value ?? applied.budget);
         setDetectedCategory(suggestion.category);
         setCategoryOverridden(false);
         setAiSuggested(!currentDescription.trim() || !currentBudget.trim());
@@ -425,7 +514,7 @@ export default function PostScreen() {
     setActiveTitleSuggestion(0);
     if (!detected) return;
     setDescription(detected.description);
-    setBudget(String(suggestBudget(detected.category, suggestedTitle, detected.budget, travelEstimate?.miles)));
+    if (budgetOverride === null) setBudgetOverride(budget.trim() || String(suggestBudget(detected.category, suggestedTitle, detected.budget, travelEstimate?.miles)));
     setDetectedCategory(detected.category);
     setCategoryOverridden(false);
     setAiSuggested(true);
@@ -613,7 +702,7 @@ export default function PostScreen() {
     await submitJob();
   }
 
-  const canPost = title.trim() && description.trim() && budget.trim() && isValidPostcodeDistrict(locationPostcode) && !moderationBlock && (!showPostcodes || (isValidPostcodeDistrict(fromPostcode) && isValidPostcodeDistrict(toPostcode))) && !posting && !postedJobId;
+  const canPost = title.trim() && description.trim() && budget.trim() && isValidPostcodeDistrict(locationPostcode) && !moderationBlock && (!showPostcodes || (isValidPostcodeDistrict(fromPostcode) && isValidPostcodeDistrict(toPostcode))) && !locating && !posting && !postedJobId;
 
   if (!authChecked) {
     return <LoadingState text="Checking sign in..." fullScreen />;
@@ -633,6 +722,36 @@ export default function PostScreen() {
       <Text style={styles.title}>Post a job</Text>
       <Text style={styles.subtitle}>Keep it simple. The aim is to post in under a minute.</Text>
       <FeedbackNotice type="info" text="Clear task details help nearby FEN helpers decide if they can apply." />
+
+      <View style={styles.categorySection}>
+        <Text style={styles.label}>Describe your job (optional)</Text>
+        <TextInput
+          accessibilityLabel="Describe your job"
+          placeholder="Can someone walk my dog tomorrow? I can pay 10 pounds."
+          placeholderTextColor={theme.colors.placeholder}
+          style={[styles.input, styles.textArea]}
+          multiline
+          textAlignVertical="top"
+          maxLength={1200}
+          value={draftInput}
+          onChangeText={(text: string) => { setDraftInput(text); setDraftStatus(null); }}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !draftInput.trim() || posting || !!postedJobId }}
+          style={[styles.aiButton, (!draftInput.trim() || posting || !!postedJobId) && styles.disabledButton]}
+          disabled={!draftInput.trim() || posting || !!postedJobId}
+          onPress={handleFillDraft}
+        >
+          <Ionicons name="document-text-outline" size={16} color={theme.colors.accent} />
+          <Text style={styles.aiButtonText}>Fill in draft</Text>
+        </Pressable>
+        {draftStatus && (
+          <View accessibilityLiveRegion="polite">
+            <FeedbackNotice type={draftStatus.type} text={draftStatus.text} />
+          </View>
+        )}
+      </View>
 
       <TextInput
         placeholder="Job title"
@@ -727,7 +846,10 @@ export default function PostScreen() {
         <FeedbackNotice type="error" text={moderationBlock} />
       )}
 
-      <TextInput placeholder="Budget in GBP" placeholderTextColor={theme.colors.placeholder} style={[styles.input, aiSuggested && styles.aiFilled]} keyboardType="numeric" value={budget} onChangeText={(text: string) => { setBudget(text); setAiSuggested(false); }} />
+      <TextInput accessibilityLabel="Budget in GBP" placeholder="Budget in GBP" placeholderTextColor={theme.colors.placeholder} style={[styles.input, aiSuggested && styles.aiFilled]} keyboardType="numeric" value={budget} onChangeText={(text: string) => { setBudgetOverride(text); setAiSuggested(false); }} />
+      {budgetOverride === null && inferredBudget ? (
+        <Text style={styles.postcodeHint}>From your description.{roundToFive(Number(inferredBudget)) !== Number(inferredBudget) ? " Rounded to the nearest \u00a35 when posted." : ""}</Text>
+      ) : null}
 
       <TextInput
         placeholder="Where is the job? First part of postcode only"
@@ -735,9 +857,16 @@ export default function PostScreen() {
         style={styles.input}
         autoCapitalize="characters"
         value={locationPostcode}
-        onChangeText={(text: string) => setLocationPostcode(text.toUpperCase())}
+        accessibilityLabel="Job postcode area"
+        onChangeText={handleLocationChange}
       />
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: locating || posting || !!postedJobId, busy: locating }} style={[styles.aiButton, (locating || posting || !!postedJobId) && styles.disabledButton]} onPress={handleUseLocation} disabled={locating || posting || !!postedJobId}>
+        {locating ? <ActivityIndicator size="small" color={theme.colors.accent} /> : <Ionicons name="locate-outline" size={16} color={theme.colors.accent} />}
+        <Text style={styles.aiButtonText}>{locating ? "Finding postcode area..." : "Use my location"}</Text>
+      </Pressable>
+      {locationError ? <View accessibilityLiveRegion="polite"><FeedbackNotice type="warning" text={locationError} /></View> : null}
       <Text style={styles.postcodeHint}>Use only the outward code, such as DN11, S80, or LS1. Exact addresses stay out of the public listing.</Text>
+      <Text style={styles.postcodeHint}>Location lookup shares an approximate position with Postcodes.io. Check the area matches the job.</Text>
 
       {showPostcodes ? (
         <>
@@ -761,7 +890,7 @@ export default function PostScreen() {
           <Text style={styles.label}>Urgency</Text>
           <View style={styles.pillRow}>
             {(["Need now", "Today", "Flexible"] as Urgency[]).map((u) => (
-              <Pressable key={u} style={[urgency === u ? styles.pillActive : styles.pill]} onPress={() => setUrgency(u)}>
+              <Pressable key={u} style={[urgency === u ? styles.pillActive : styles.pill]} onPress={() => { setUrgency(u); setUrgencySelected(true); }}>
                 <Text style={urgency === u ? styles.pillActiveText : styles.pillText}>{u}</Text>
               </Pressable>
             ))}

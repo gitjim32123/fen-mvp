@@ -134,6 +134,10 @@ function AppTabs({ summary }: { summary: ActivitySummary }) {
         }}
       />
       <Tabs.Screen
+        name="index"
+        options={{ href: null }}
+      />
+      <Tabs.Screen
         name="messages/[id]"
         options={{
           href: null,

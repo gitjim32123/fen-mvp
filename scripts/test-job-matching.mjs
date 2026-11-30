@@ -277,7 +277,8 @@ const response = await matching.fetchJobMatches(
 assert.equal(response.ranked_jobs[0].job_id, "job-b");
 assert.equal(capturedRequest.url, "http://localhost:8000/v1/jobs/match");
 const body = JSON.parse(capturedRequest.options.body);
-assert.equal(JSON.stringify(body.travel.modes), JSON.stringify(["walk", "bicycle", "car", "bus"]));
+assert.equal(JSON.stringify(body.travel.modes), JSON.stringify(["walk", "bicycle", "car", "bus", "train"]));
+assert.equal(matching.modeLabel("train"), "Train");
 assert.equal(body.travel.return_journey, false);
 assert.equal(body.jobs[0].job_id, "job-a");
 assert.equal(body.jobs[0].starts_at, needNowTiming.startsAt);
@@ -329,7 +330,7 @@ const fallbackMatch = await matching.fetchJobMatches(
     },
   ]
 );
-assert.deepEqual(matchingRequests, [["walk", "bicycle", "car", "bus"], ["walk", "bicycle", "car"]]);
+assert.deepEqual(matchingRequests, [["walk", "bicycle", "car", "bus", "train"], ["walk", "bicycle", "car"]]);
 assert.equal(fallbackMatch.ranked_jobs[0].best_mode, "walk");
 
 sandbox.fetch = async () => ({

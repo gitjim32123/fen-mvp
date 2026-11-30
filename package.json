@@ -10,14 +10,16 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "audit:unused": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
-    "test": "npm run test:route-quotes && npm run test:profitability && npm run test:job-matching && npm run test:job-suggestions && npm run test:map-privacy && npm run test:applications && npm run test:job-lifecycle",
+    "test": "npm run test:route-quotes && npm run test:profitability && npm run test:job-matching && npm run test:job-suggestions && npm run test:map-privacy && npm run test:applications && npm run test:job-lifecycle && npm run test:messaging-photos && npm run test:auth-inputs",
     "test:route-quotes": "node scripts/test-route-quotes.mjs",
     "test:profitability": "node scripts/test-profitability.mjs",
     "test:job-matching": "node scripts/test-job-matching.mjs",
     "test:job-suggestions": "node scripts/test-job-suggestions.mjs",
     "test:map-privacy": "node scripts/test-map-privacy.mjs",
     "test:applications": "node scripts/test-applications.mjs",
-    "test:job-lifecycle": "node scripts/test-job-lifecycle.mjs"
+    "test:job-lifecycle": "node scripts/test-job-lifecycle.mjs",
+    "test:messaging-photos": "node scripts/test-messaging-photos.mjs",
+    "test:auth-inputs": "node scripts/test-auth-inputs.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -31,11 +33,12 @@
     "expo-image": "~3.0.11",
     "expo-image-picker": "~17.0.11",
     "expo-linking": "~8.0.12",
+    "expo-location": "~19.0.8",
     "expo-router": "~6.0.14",
     "expo-splash-screen": "~31.0.13",
     "expo-status-bar": "~3.0.8",
     "expo-video": "~3.0.16",
-    "maplibre-gl": "^5.24.0",
+    "maplibre-gl": "6.4.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-native": "0.81.5",
@@ -51,5 +54,8 @@
     "@types/react": "~19.1.10",
     "babel-preset-expo": "~54.0.10",
     "typescript": "~5.9.2"
+  },
+  "overrides": {
+    "postcss": "8.5.33"
   }
 }

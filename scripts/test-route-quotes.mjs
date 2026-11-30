@@ -142,7 +142,7 @@ assert.equal(capturedRequest.url, "http://localhost:8000/v1/routes/plan");
 const body = JSON.parse(capturedRequest.options.body);
 assert.deepEqual(body.origin, { lat: 53.5, lon: -1.1 });
 assert.deepEqual(body.destination, { lat: 53.6, lon: -1.2 });
-assert.deepEqual(body.modes, ["walk", "bicycle", "car", "bus"]);
+assert.deepEqual(body.modes, ["walk", "bicycle", "car", "bus", "train"]);
 assert.equal(body.time.mode, "depart_at");
 
 const partialRequests = [];
@@ -163,7 +163,7 @@ sandbox.fetch = async (url, options) => {
     };
   }
   const mode = modes[0];
-  if (mode === "bus") {
+  if (mode === "bus" || mode === "train") {
     return {
       ok: false,
       status: 500,
@@ -196,13 +196,20 @@ const partialRouteResponse = await routeQuotes.fetchRouteQuotes(
   { latitude: 53.5, longitude: -1.1 },
   { latitude: 53.6, longitude: -1.2 }
 );
-assert.deepEqual(partialRequests, [["walk", "bicycle", "car", "bus"], ["walk"], ["bicycle"], ["car"], ["bus"]]);
+assert.deepEqual(partialRequests, [["walk", "bicycle", "car", "bus", "train"], ["walk"], ["bicycle"], ["car"], ["bus"], ["train"]]);
 assert.equal(partialRouteResponse.routes.find((route) => route.mode === "walk").status, "available");
 assert.equal(partialRouteResponse.routes.find((route) => route.mode === "bicycle").status, "available");
 assert.equal(partialRouteResponse.routes.find((route) => route.mode === "car").status, "available");
 const unavailableBusRoute = partialRouteResponse.routes.find((route) => route.mode === "bus");
 assert.equal(unavailableBusRoute.status, "unavailable");
 assert.equal(routeQuotes.routeQuoteStatusText(unavailableBusRoute), "Bus routes unavailable for this time");
+const unavailableTrainRoute = partialRouteResponse.routes.find((route) => route.mode === "train");
+assert.equal(unavailableTrainRoute.status, "unavailable");
+assert.equal(routeQuotes.routeQuoteStatusText(unavailableTrainRoute), "Public transport timetable unavailable");
+assert.equal(routeQuotes.routeQuoteDisplayName("train"), "Train");
+assert.equal(routeQuotes.routeQuoteStatusText({ mode: "train", status: "available" }), "Fare unavailable");
+assert.equal(routeQuotes.formatRouteQuoteCost({ mode: "train", status: "available", fare: { status: "unavailable" } }), null);
+assert.equal(routeQuotes.routeQuoteStatusText({ mode: "train", status: "available", fare: { status: "available", amount_pence: 750 } }), "Available");
 
 sandbox.fetch = async () => {
   throw new TypeError("Failed to fetch");

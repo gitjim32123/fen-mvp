@@ -1,7 +1,7 @@
 import type { PostcodePoint } from "./geocoding";
 import { getRouteAiAgentBaseUrl, isRouteQuotesEnabled, withRouteAiTimeout } from "./routeAiAgent";
 
-export type RouteQuoteMode = "walk" | "bicycle" | "car" | "bus";
+export type RouteQuoteMode = "walk" | "bicycle" | "car" | "bus" | "train";
 export type RouteQuoteStatus = "available" | "unavailable" | "failed" | "unsupported";
 
 export type RouteQuoteCost = {
@@ -68,7 +68,7 @@ export type RouteQuoteResponse = {
   routes: RouteQuoteOption[];
 };
 
-export const ROUTE_QUOTE_MODES: RouteQuoteMode[] = ["walk", "bicycle", "car", "bus"];
+export const ROUTE_QUOTE_MODES: RouteQuoteMode[] = ["walk", "bicycle", "car", "bus", "train"];
 export { getRouteAiAgentBaseUrl, isRouteQuotesEnabled };
 
 const MAX_DECODED_GEOMETRY_POINTS = 2000;
@@ -228,8 +228,8 @@ export function routeQuoteStatusText(route: RouteQuoteOption) {
   }
 
   if (route.status === "available") {
-    if (route.mode === "bus" && route.fare && route.fare.status !== "available") {
-      return route.fare.reason || "Fare unavailable";
+    if (isTransitMode(route.mode) && route.fare?.status !== "available") {
+      return route.fare?.reason || "Fare unavailable";
     }
     if (route.cost && route.cost.status !== "available") {
       return route.cost.warning || route.cost.explanation || "Cost unavailable";
@@ -238,6 +238,7 @@ export function routeQuoteStatusText(route: RouteQuoteOption) {
   }
 
   if (route.mode === "bus") return "Bus route unavailable";
+  if (route.mode === "train") return "Train route unavailable";
   return route.error?.message && !isOtpTransitMessage(route.error.message) ? route.error.message : "Route unavailable";
 }
 
@@ -251,6 +252,8 @@ export function routeQuoteDisplayName(mode: RouteQuoteMode) {
       return "Car";
     case "bus":
       return "Bus";
+    case "train":
+      return "Train";
   }
 }
 
@@ -373,7 +376,7 @@ function unavailableTransitRoute(mode: RouteQuoteMode): RouteQuoteOption {
 }
 
 function isTransitMode(mode: RouteQuoteMode) {
-  return mode === "bus";
+  return mode === "bus" || mode === "train";
 }
 
 function isTransitTimetableUnavailableRoute(route?: RouteQuoteOption | null) {

@@ -35,6 +35,14 @@
       "expo-video",
       "expo-font",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow FEN to use your location to find the postcode area for your job.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Allow FEN to access photos you choose for job listings.",
