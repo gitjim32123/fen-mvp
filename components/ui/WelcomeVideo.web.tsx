@@ -1,14 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from './ThemeProvider';
-
-const VIDEO_URL = '/media/fen-intro-v1.mp4';
-const POSTER_URL = '/media/fen-intro-v1.jpg';
+import { INTRO_POSTER_URL, INTRO_VIDEO_URL } from './introMedia';
 
 export function WelcomeVideo() {
   const theme = useTheme();
-  const videoId = useId();
   const video = useRef<HTMLVideoElement>(null);
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -27,7 +23,7 @@ export function WelcomeVideo() {
     setFailed(false);
     setOpen(true);
     // Set the source and start playback from the tap, before the browser loses user activation.
-    player.src = VIDEO_URL;
+    player.src = INTRO_VIDEO_URL;
     player.play().catch(() => {});
   }
 
@@ -36,23 +32,21 @@ export function WelcomeVideo() {
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        aria-controls={videoId}
         style={[styles.button, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
         onPress={toggleVideo}
       >
-        <Ionicons name={open ? 'chevron-up' : 'play-circle-outline'} size={20} color={theme.colors.accent} />
         <Text style={[styles.buttonText, { color: theme.colors.text }]}>
           {open ? 'Hide the FEN intro' : 'Watch the FEN intro'}
         </Text>
       </Pressable>
-      <div id={videoId} hidden={!open} style={{ textAlign: 'center' }}>
+      <div hidden={!open} style={{ textAlign: 'center' }}>
         {failed ? (
           <Text accessibilityLiveRegion="polite" style={{ color: theme.colors.muted }}>The intro could not play. You can still use FEN below.</Text>
         ) : null}
         <video
           ref={video}
           aria-label="FEN intro video"
-          poster={open ? POSTER_URL : undefined}
+          poster={open ? INTRO_POSTER_URL : undefined}
           preload="none"
           controls
           playsInline
