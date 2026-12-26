@@ -224,8 +224,9 @@ let active=true;
 const sent=[];
 const chat=await screen("app/app/messages/[id].tsx",{
   "../../../lib/focusedRefresh":refresh,
+  "../../../lib/blocks":{getContactBlockState:async()=>({blockedByMe:false,contactRestricted:false})},
   "../../../lib/messaging":{
-    getConversation:async()=>({id:"chat",poster_id:"u",job_id:"job",job:{title:"Bins"}}),
+    getConversation:async()=>({id:"chat",poster_id:"u",worker_id:"worker",job_id:"job",job:{title:"Bins"}}),
     getMessages:async()=>[],getConversationLifecycle:()=>({isActive:active}),
     sendMessage:async(id,_,text)=>{sent.push([id,text]);return {id:"msg"};},
   },

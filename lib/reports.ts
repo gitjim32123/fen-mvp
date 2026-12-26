@@ -19,17 +19,19 @@ export async function submitReport({
   reporterId,
   reason,
   details,
+  reportedUserId,
 }: {
   jobId: string;
   reporterId: string;
   reason: string;
   details?: string;
+  reportedUserId?: string;
 }) {
   if (!REPORT_REASONS.includes(reason)) throw new Error("Choose a report reason.");
   if ((details?.length ?? 0) > 2200) throw new Error("Keep report details under 2,000 characters plus the reference.");
   const { error } = await supabase
     .from("reports")
-    .insert([{ job_id: jobId, reporter_id: reporterId, reason, details: details || null }]);
+    .insert([{ job_id: jobId, reporter_id: reporterId, reported_user_id: reportedUserId || null, reason, details: details || null }]);
 
   if (error) throw error;
 }

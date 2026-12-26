@@ -9,6 +9,7 @@ export const legalPages = {
       "Membership is free. You can apply to up to three jobs in any rolling 24 hours. There are no paid application upgrades.",
       "Only post lawful, ordinary tasks you can describe and carry out safely. Do not use FEN for scams, harassment, discrimination, exploitative work, or illegal content.",
       "Keep job-related conversations respectful. Use the Report option on a job or job conversation if you encounter a concern.",
+      "FEN may restrict an account or remove a listing after a safety review. You can request a review of a decision through Contact FEN below. Restrictions do not settle payments or remove your legal rights.",
     ],
   },
   privacy: {
@@ -18,6 +19,7 @@ export const legalPages = {
       "We use profile, job, application, and message information to run the FEN service.",
       "Do not share sensitive personal information in public job descriptions.",
       "You can keep arrangements inside job-specific messages where possible.",
+      "We use safety reports and appeal information to review concerns. Internal review notes are available only through authorised moderation access.",
       "When OpenFreeMap street maps are displayed, the map provider receives normal web request information, including IP address and the map area displayed. OpenFreeMap acts as an independent provider. Public job map locations remain approximate.",
     ],
   },
@@ -32,6 +34,7 @@ export const legalPages = {
       "Do not arrange a meeting if anything feels unsafe. Tell someone you trust where you are going, and leave if you feel uncomfortable.",
       "Do not share bank login details, personal documents or exact addresses publicly. Never send advance money to unlock work.",
       "Use Report on a job or conversation for scams, abuse, suspected underage use or unsafe requests. Do not download, screenshot, save or forward illegal imagery. Note the job reference or time only if safe.",
+      "Use Block person in a job conversation to stop new contact and job arrangements with that person. History and reporting remain available. Blocking does not cancel an existing job, settle payments or take back details already shared; use My Jobs to manage the arrangement.",
       "FEN is not an emergency service. If someone is in immediate danger, call 999. For non-emergency police help call 101.",
     ],
   },

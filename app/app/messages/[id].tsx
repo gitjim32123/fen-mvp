@@ -1,4 +1,6 @@
 import ReportForm from "../../../components/legal/ReportForm";
+import { blockPerson, getContactBlockState, unblockPerson, type ContactBlockState } from "../../../lib/blocks";
+import { confirmAction } from "../../../lib/confirmAction";
 import { startFocusedRefresh } from "../../../lib/focusedRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -29,9 +31,14 @@ export default function ConversationScreen() {
   const [conversationFeedback, setConversationFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [reportingConversation, setReportingConversation] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [blockState, setBlockState] = useState<ContactBlockState | null>(null);
+  const [changingBlock, setChangingBlock] = useState(false);
   const [requiresSignIn, setRequiresSignIn] = useState(false);
   const conversationRequestIdRef = useRef(0);
   const sendingRef = useRef(false);
+  const changingBlockRef = useRef(false);
+  const activeConversationIdRef = useRef(conversationId);
+  activeConversationIdRef.current = conversationId;
   const mountedRef = useRef(false);
 
   useEffect(() => {
@@ -61,6 +68,7 @@ export default function ConversationScreen() {
           if (isCurrentRequest()) {
             setMessages([]);
             setConversation(null);
+            setBlockState(null);
             setRequiresSignIn(true);
           }
           return;
@@ -70,7 +78,10 @@ export default function ConversationScreen() {
           getConversation(conversationId),
           getMessages(conversationId),
         ]);
+        const otherUserId = conv.poster_id === user.id ? conv.worker_id : conv.poster_id;
+        const contactState = await getContactBlockState(otherUserId).catch(() => null);
         if (!isCurrentRequest()) return;
+        setBlockState(contactState);
         setConversation(conv as any);
         setMessages(data);
       } catch (err: any) {
@@ -148,7 +159,43 @@ export default function ConversationScreen() {
   const isCancelled = conversation?.job?.status === "cancelled";
   const isArchived = !!conversation?.is_archived;
   const conversationLifecycle = getConversationLifecycle(conversation, currentUserId);
-  const isReadOnly = !conversationLifecycle.isActive;
+  const isContactRestricted = blockState?.contactRestricted !== false;
+  const isReadOnly = !conversationLifecycle.isActive || isContactRestricted;
+
+  function handleBlockChange() {
+    if (changingBlockRef.current || !conversation || !currentUserId || !conversationLifecycle.isParticipant || !blockState) return;
+    const otherUserId = conversation.poster_id === currentUserId ? conversation.worker_id : conversation.poster_id;
+    const removing = blockState.blockedByMe;
+    const targetConversationId = conversation.id;
+    confirmAction({
+      title: removing ? "Unblock this person?" : "Block this person?",
+      message: removing
+        ? "This removes your block. Contact may remain restricted by another account or safety rule."
+        : "This stops new messages and job arrangements between you. History and reporting remain available. It does not cancel an active job or settle payments, and cannot take back details already shared.",
+      confirmText: removing ? "Unblock person" : "Block person",
+      destructive: !removing,
+      onConfirm: async () => {
+        if (changingBlockRef.current || !mountedRef.current || activeConversationIdRef.current !== targetConversationId) return;
+        changingBlockRef.current = true;
+        setChangingBlock(true);
+        try {
+          const state = await (removing ? unblockPerson(otherUserId) : blockPerson(otherUserId));
+          if (!mountedRef.current || activeConversationIdRef.current !== targetConversationId) return;
+          conversationRequestIdRef.current++;
+          setBlockState(state);
+          setSendError(null);
+          setConversationFeedback({ type: "success", text: removing
+            ? "Your block was removed. Other account or safety restrictions may still apply."
+            : "This person is blocked. You can still read history, report concerns, and manage the job through My Jobs." });
+        } catch {
+          if (mountedRef.current && activeConversationIdRef.current === targetConversationId) setConversationFeedback({ type: "error", text: "The block change could not be confirmed. Please try again." });
+        } finally {
+          changingBlockRef.current = false;
+          if (mountedRef.current) setChangingBlock(false);
+        }
+      },
+    });
+  }
 
   async function handleReportConversation(reason: string, details: string) {
     if (!currentUserId) {
@@ -167,6 +214,7 @@ export default function ConversationScreen() {
       await submitReport({
         jobId: conversation.job_id,
         reporterId: currentUserId,
+        reportedUserId: conversation.poster_id === currentUserId ? conversation.worker_id : conversation.poster_id,
         reason,
         details: `Conversation ${conversationId}. ${details}`.trim(),
       });
@@ -222,6 +270,9 @@ export default function ConversationScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel="Report conversation" style={styles.smallButton} onPress={() => setReportOpen(true)} disabled={reportingConversation}>
             <Text style={styles.smallButtonText}>{reportingConversation ? "Reporting..." : "Report conversation"}</Text>
           </Pressable>
+          {conversationLifecycle.isParticipant ? <Pressable accessibilityRole="button" accessibilityLabel={blockState?.blockedByMe ? "Unblock person" : "Block person"} accessibilityState={{ disabled: changingBlock || !blockState }} style={styles.smallButton} onPress={handleBlockChange} disabled={changingBlock || !blockState}>
+            <Text style={styles.smallButtonText}>{changingBlock ? "Updating..." : blockState?.blockedByMe ? "Unblock person" : "Block person"}</Text>
+          </Pressable> : null}
         </View>
       </View>
 
@@ -229,7 +280,11 @@ export default function ConversationScreen() {
         <FeedbackNotice
           type="warning"
           text={
-            isCompleted
+            !blockState
+              ? "Contact status could not be checked. Sending is paused, but you can still read history or report a concern."
+              : isContactRestricted
+              ? "Contact is restricted. Messages and new job arrangements are unavailable. History and reporting remain accessible. Manage any active job through My Jobs; blocking does not cancel it."
+              : isCompleted
               ? "This job is completed. This conversation is kept for your records."
               : isCancelled
                 ? "This job was cancelled. Any new arrangement requires a new agreement."

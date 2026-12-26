@@ -791,6 +791,7 @@ export default function JobDetailScreen() {
       await submitReport({
         jobId: jobId,
         reporterId: currentUserId,
+        reportedUserId: job?.poster_id,
         reason,
         details: `Job detail. ${details}`.trim(),
       });

@@ -10,6 +10,7 @@ import { FeedbackNotice, InfoMetric, LoadingState, SignInRequired, TrustBanner }
 import { useTheme, useThemeMode } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
 import { BrandedScene } from "../../components/ui/BrandedBackground";
+import { canModerate } from "../../lib/moderationReview";
 
 const TRANSPORT_OPTIONS: { value: TransportMode; label: string }[] = [
   { value: "walk", label: "Walk" },
@@ -52,6 +53,7 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [moderator, setModerator] = useState(false);
   const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
@@ -66,9 +68,10 @@ export default function ProfileScreen() {
           return;
         }
         setCurrentUserId(user.id);
-        const data = await getProfile();
+        const [data, authorisedModerator] = await Promise.all([getProfile(), canModerate().catch(() => false)]);
         if (!active) return;
         setProfile(data);
+        setModerator(authorisedModerator);
         if (data) {
           setEditDisplayName(data.display_name || "");
           setEditPostcode(normalizePostcodeDistrict(data.postcode));
@@ -364,6 +367,7 @@ export default function ProfileScreen() {
         <Pressable onPress={() => router.push("/legal/safety")}><Text style={styles.legalLink}>Safety</Text></Pressable>
         <Pressable onPress={() => router.push("/legal/payments")}><Text style={styles.legalLink}>Payments</Text></Pressable>
       </View>
+      {moderator ? <Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={()=>router.push("/app/moderation")}><Text style={styles.secondaryButtonText}>Private safety review</Text></Pressable> : null}
 
       <Pressable style={[styles.primaryButton, loggingOut && styles.disabledButton]} onPress={handleLogout} disabled={loggingOut}>
         {loggingOut ? <ActivityIndicator size="small" color={theme.colors.accentText} /> : <Text style={styles.primaryButtonText}>Logout</Text>}

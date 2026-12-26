@@ -137,6 +137,7 @@ function AppTabs({ summary }: { summary: ActivitySummary }) {
         name="index"
         options={{ href: null }}
       />
+      <Tabs.Screen name="moderation" options={{ href: null }} />
       <Tabs.Screen
         name="messages/[id]"
         options={{
