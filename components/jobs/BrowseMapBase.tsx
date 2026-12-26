@@ -1,3 +1,4 @@
+import { MapDataAttribution } from "./MapDataAttribution";
 import { useEffect, useMemo, useState } from "react";
 import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -431,6 +432,7 @@ export default function BrowseMapBase({
           </View>
         )}
       </View>
+      <MapDataAttribution />
     </View>
   );
 }

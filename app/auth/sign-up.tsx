@@ -1,3 +1,4 @@
+import { normalizePostcodeDistrict } from "../../lib/postcodeDistricts";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
@@ -32,29 +33,34 @@ export default function SignUpScreen() {
   const [transportMode, setTransportMode] = useState<TransportMode>("unspecified");
   const [understandsPlatform, setUnderstandsPlatform] = useState(false);
 
-  const passwordTooShort = password.length > 0 && password.length < 6;
+  const passwordTooShort = password.length > 0 && password.length < 12;
 
   async function handleSignUp() {
     setSuccessMessage(null);
     setErrorText(null);
     if (!displayName.trim() || !email.trim() || !password.trim()) {
-      setErrorText("Fill in all required fields.");
-      Alert.alert("Missing fields", "Fill in all required fields.");
+      setErrorText("Enter your display name, email and password.");
+      Alert.alert("Missing fields", "Enter your display name, email and password.");
       return;
     }
-    if (password.length < 6) {
-      setErrorText("Password must be at least 6 characters.");
-      Alert.alert("Password too short", "Password must be at least 6 characters.");
+    if (password.length < 12) {
+      setErrorText("Password must be at least 12 characters.");
+      Alert.alert("Password too short", "Password must be at least 12 characters.");
       return;
     }
     if (!understandsPlatform) {
-      setErrorText("Confirm you understand FEN is a connection platform and does not process payments in MVP.");
-      Alert.alert("Confirm platform basics", "Confirm you understand FEN is a connection platform and does not process payments in MVP.");
+      setErrorText("Tick the box to confirm you are 18 or over, understand FEN, and agree to the Terms.");
+      Alert.alert("Confirm platform basics", "Tick the box to confirm you are 18 or over, understand FEN, and agree to the Terms.");
+      return;
+    }
+    const area = normalizePostcodeDistrict(postcode);
+    if (postcode.trim() && !area) {
+      setErrorText("Use the first part of your postcode, such as DN11, or leave it blank.");
       return;
     }
     try {
       setLoading(true);
-      await signUp(email.trim(), password, displayName.trim(), postcode.trim().toUpperCase(), transportMode);
+      await signUp(email.trim(), password, displayName.trim(), area, transportMode);
       setSuccessMessage("Account created. Check your email for the confirmation link.");
       Alert.alert("Check your email", "We've sent a confirmation link.", [
         { text: "OK", onPress: () => router.replace("/auth/sign-in") },
@@ -77,13 +83,15 @@ export default function SignUpScreen() {
         <Image source={require("../../assets/images/fen-logo.png")} style={styles.icon} />
 
         <Text style={styles.title}>Register</Text>
-        <Text style={styles.subtitle}>Fast Earn Nearby connects people who need quick local help with people nearby who can help.</Text>
+        <Text style={styles.subtitle}>You must be 18 or over to use FEN.</Text>
+        <Text style={styles.subtitle}>Post a job or earn money helping someone nearby. There’s no membership fee.</Text>
 
         <WelcomeVideo />
 
         <View style={styles.appearanceRow}>
           <Text style={styles.appearanceText}>Dark mode</Text>
           <Switch
+            accessibilityLabel="Dark mode"
             value={darkModeEnabled}
             onValueChange={(enabled: boolean) => {
               void setThemeMode(enabled ? "dark" : "light");
@@ -95,10 +103,12 @@ export default function SignUpScreen() {
 
         <TextInput placeholder="Display name" accessibilityLabel="Display name" autoComplete="off" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} value={displayName} onChangeText={setDisplayName} editable={!loading} />
         <TextInput placeholder="Email" accessibilityLabel="Email" autoComplete="email" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} editable={!loading} />
+        <Text style={styles.subtitle}>Postcode is optional. We only need the first part, such as DN11.</Text>
         <TextInput placeholder="Postcode" accessibilityLabel="Postcode" autoComplete="postal-code" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="characters" value={postcode} onChangeText={setPostcode} editable={!loading} />
-        <TextInput placeholder="Password" accessibilityLabel="Password" autoComplete="new-password" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} secureTextEntry value={password} onChangeText={setPassword} editable={!loading} />
+        <Text style={styles.subtitle}>Use at least 12 characters for your password.</Text>
+        <TextInput placeholder="Password" accessibilityLabel="Password" autoComplete="new-password" autoCapitalize="none" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} secureTextEntry value={password} onChangeText={setPassword} editable={!loading} />
         {passwordTooShort ? (
-          <Text style={styles.validationText}>Password must be at least 6 characters.</Text>
+          <Text style={styles.validationText}>Password must be at least 12 characters.</Text>
         ) : null}
 
         <Text style={styles.sectionLabel}>Transport</Text>
@@ -106,6 +116,8 @@ export default function SignUpScreen() {
           {TRANSPORT_OPTIONS.map((option) => (
             <Pressable
               key={option.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: transportMode === option.value, disabled: loading }}
               style={[styles.optionChip, transportMode === option.value && styles.optionChipActive]}
               onPress={() => setTransportMode(option.value)}
               disabled={loading}
@@ -118,10 +130,13 @@ export default function SignUpScreen() {
         </View>
 
         <TrustBanner title="How FEN works">
-          FEN connects local people. It does not employ helpers, supervise work, or process payments in MVP.
+          You agree the work and payment directly with each other.
         </TrustBanner>
 
         <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel="I confirm I am 18 or over, understand FEN, agree to the Terms and have read the Privacy Notice"
+          accessibilityState={{ checked: understandsPlatform, disabled: loading }}
           style={[styles.confirmBox, understandsPlatform && styles.confirmBoxActive]}
           onPress={() => setUnderstandsPlatform((v) => !v)}
           disabled={loading}
@@ -131,7 +146,7 @@ export default function SignUpScreen() {
           </View>
           <View style={styles.confirmCopy}>
             <Text style={styles.confirmText}>
-              I understand FEN is a connection platform, not an employer, supervisor, or payment processor.
+              I confirm I am 18 or over, understand FEN connects people without supervising work or handling payments, agree to the Terms and have read the Privacy Notice.
             </Text>
             {!understandsPlatform ? (
               <Text style={styles.confirmHint}>Tick this to activate Create account.</Text>
@@ -141,7 +156,7 @@ export default function SignUpScreen() {
 
         <View style={styles.legalRow}>
           <Pressable onPress={() => router.push("/legal/terms")}><Text style={styles.legalLink}>Terms</Text></Pressable>
-          <Pressable onPress={() => router.push("/legal/privacy")}><Text style={styles.legalLink}>Privacy</Text></Pressable>
+          <Pressable onPress={() => router.push("/legal/privacy")}><Text style={styles.legalLink}>Privacy Notice</Text></Pressable>
           <Pressable onPress={() => router.push("/legal/safety")}><Text style={styles.legalLink}>Safety</Text></Pressable>
           <Pressable onPress={() => router.push("/legal/payments")}><Text style={styles.legalLink}>Payments</Text></Pressable>
         </View>
@@ -149,7 +164,7 @@ export default function SignUpScreen() {
         {successMessage ? <Text style={styles.successText}>{successMessage}</Text> : null}
         {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
 
-        <Pressable style={[styles.primaryButton, (loading || passwordTooShort || !understandsPlatform) && styles.disabledButton]} onPress={handleSignUp} disabled={loading || passwordTooShort || !understandsPlatform}>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: loading || passwordTooShort || !understandsPlatform, busy: loading }} style={[styles.primaryButton, (loading || passwordTooShort || !understandsPlatform) && styles.disabledButton]} onPress={handleSignUp} disabled={loading || passwordTooShort || !understandsPlatform}>
           {loading ? <ActivityIndicator size="small" color={theme.colors.accentText} /> : <Text style={styles.primaryButtonText}>Create account</Text>}
         </Pressable>
 

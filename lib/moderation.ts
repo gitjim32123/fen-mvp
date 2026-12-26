@@ -8,16 +8,16 @@ export type ModerationResult = {
 const BLOCKED_JOB_TYPES: { pattern: RegExp; label: string }[] = [
   { pattern: /\b(gas|gas engineer|gas safe|boiler|carbon monoxide)\b/i, label: "Gas or boiler work needs a qualified professional." },
   { pattern: /\b(electrical work|electrical|electrician|rewire|consumer unit|fuse box|qualified electrician)\b/i, label: "Electrical work needs a qualified professional." },
-  { pattern: /\b(asbestos|roofing|roofer|roof repair|gutter repair at height)\b/i, label: "Asbestos, roofing, and high-risk height work are not suitable for FEN MVP." },
+  { pattern: /\b(asbestos|roofing|roofer|roof repair|gutter repair at height)\b/i, label: "Asbestos, roofing, and high-risk height work are not suitable for FEN." },
   { pattern: /\b(plumber|plumbing)\b/i, label: "Plumbing work needs a qualified professional." },
-  { pattern: /\b(tree surgeon|tree surgery|tree felling|fell a tree|chainsaw)\b/i, label: "Tree surgery and chainsaw work are not suitable for FEN MVP." },
-  { pattern: /\b(scrap man|scrap metal|scrap collection|waste carrier|licensed waste)\b/i, label: "Scrap and licensed waste work are not suitable for FEN MVP." },
-  { pattern: /\b(construction|building work|builder|structural|extension|conversion)\b/i, label: "Construction and structural work are not suitable for FEN MVP." },
-  { pattern: /\b(carpenter|joiner|joinery|bricklayer|bricklaying|plasterer|plastering|tiler|tiling)\b/i, label: "Trade work is not suitable for FEN MVP." },
-  { pattern: /\b(decorator|painter and decorator|flooring installer|kitchen fitter|bathroom fitter|window fitter)\b/i, label: "Trade work is not suitable for FEN MVP." },
-  { pattern: /\b(fencing contractor|driveway contractor|groundworks|demolition|scaffolding|hvac|air conditioning installer)\b/i, label: "Trade work is not suitable for FEN MVP." },
-  { pattern: /\b(medical|medicine|medication|nursing|care work|carer|elder care|personal care|emergency|first aid)\b/i, label: "Medical, care, and emergency work is not allowed on FEN MVP." },
-  { pattern: /\b(childcare|babysit|babysitting|look after my child|school pickup)\b/i, label: "Childcare is not allowed on FEN MVP." },
+  { pattern: /\b(tree surgeon|tree surgery|tree felling|fell a tree|chainsaw)\b/i, label: "Tree surgery and chainsaw work are not suitable for FEN." },
+  { pattern: /\b(scrap man|scrap metal|scrap collection|waste carrier|licensed waste)\b/i, label: "Scrap and licensed waste work are not suitable for FEN." },
+  { pattern: /\b(construction|building work|builder|structural|extension|conversion)\b/i, label: "Construction and structural work are not suitable for FEN." },
+  { pattern: /\b(carpenter|joiner|joinery|bricklayer|bricklaying|plasterer|plastering|tiler|tiling)\b/i, label: "Trade work is not suitable for FEN." },
+  { pattern: /\b(decorator|painter and decorator|flooring installer|kitchen fitter|bathroom fitter|window fitter)\b/i, label: "Trade work is not suitable for FEN." },
+  { pattern: /\b(fencing contractor|driveway contractor|groundworks|demolition|scaffolding|hvac|air conditioning installer)\b/i, label: "Trade work is not suitable for FEN." },
+  { pattern: /\b(medical|medicine|medication|nursing|care work|carer|elder care|personal care|emergency|first aid)\b/i, label: "Medical, care, and emergency work is not allowed on FEN." },
+  { pattern: /\b(childcare|babysit|babysitting|look after my child|school pickup)\b/i, label: "Childcare is not allowed on FEN." },
   { pattern: /\b(adult service|escort|weapon|knife|gun|drugs?|cocaine|cannabis|illegal)\b/i, label: "Illegal, adult, weapons, or drug-related work is not allowed." },
 ];
 
@@ -35,7 +35,7 @@ const BUSINESS_AD_TYPES: { pattern: RegExp; label: string }[] = [
   { pattern: /\b(company|business)\s+offering\s+services?\b/i, label: "Business advertising is not allowed." },
   { pattern: /\b(advertis(e|ing)\s+my\s+business|business\s+promotion|service\s+packages?|book\s+my\s+service)\b/i, label: "Business advertising is not allowed." },
   { pattern: /\b(clients?|customers?)\b.*\b(packages?|book|service|offer|promotion)\b/i, label: "Repeat trade or service promotion is not allowed." },
-  { pattern: /\b(i offer|we offer|services available|free quote|repeat work|regular customers?)\b/i, label: "Repeat trade or service promotion is not allowed." },
+  { pattern: /\b((?:i|we) offer(?!\s+(?:£\s*\d|(?:\d+(?:\.\d{1,2})?\s*(?:pounds?|quid)|a (?:fiver|tenner))\b))|services available|free quote|repeat work|regular customers?)\b/i, label: "Repeat trade or service promotion is not allowed." },
   { pattern: /\b(ltd|limited company|sole trader|tradesman|contractor)\b.*\b(service|quote|available|book|offer)\b/i, label: "Company or trade promotion is not allowed." },
 ];
 
@@ -143,6 +143,7 @@ export function scoreBusinessAdRisk(input: {
   const signals: string[] = [];
 
   for (const { pattern, label, points } of STRONG_SIGNALS) {
+    pattern.lastIndex = 0;
     if (pattern.test(text)) {
       score += points;
       signals.push(label);
@@ -150,6 +151,7 @@ export function scoreBusinessAdRisk(input: {
   }
 
   for (const { pattern, label, points } of MEDIUM_SIGNALS) {
+    pattern.lastIndex = 0;
     if (pattern.test(text)) {
       score += points;
       signals.push(label);

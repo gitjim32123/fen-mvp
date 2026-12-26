@@ -1,3 +1,4 @@
+import { startFocusedRefresh } from "../../../lib/focusedRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -61,7 +62,6 @@ export default function MessagesScreen() {
   const [clearingOld, setClearingOld] = useState(false);
   const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const conversationsRequestIdRef = useRef(0);
-  const conversationsPollInFlightRef = useRef<Promise<void> | null>(null);
   const mountedRef = useRef(false);
 
   useEffect(() => {
@@ -98,33 +98,16 @@ export default function MessagesScreen() {
       }
   }, []);
 
-  useEffect(() => {
-    loadConversations();
-    return () => { conversationsRequestIdRef.current++; };
-  }, [loadConversations]);
-
   useFocusEffect(
     useCallback(() => {
       setActionMessage(null);
-      loadConversations(false);
-      return () => { conversationsRequestIdRef.current++; };
+      const stop = startFocusedRefresh(loadConversations, 10000);
+      return () => {
+        stop();
+        conversationsRequestIdRef.current++;
+      };
     }, [loadConversations])
   );
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (conversationsPollInFlightRef.current) return;
-      const poll = loadConversations(false);
-      conversationsPollInFlightRef.current = poll;
-      void poll.finally(() => {
-        if (conversationsPollInFlightRef.current === poll) conversationsPollInFlightRef.current = null;
-      });
-    }, 10000);
-    return () => {
-      conversationsRequestIdRef.current++;
-      clearInterval(timer);
-    };
-  }, [loadConversations]);
 
   async function handleClearOldChats() {
     confirmAction({
@@ -173,7 +156,7 @@ export default function MessagesScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <BrandedScene variant="quiet" />
       <Text style={styles.title}>Messages</Text>
-      <Text style={styles.subtitle}>Each conversation is tied to one job and stays text-only in MVP.</Text>
+      <Text style={styles.subtitle}>Each job has its own text chat.</Text>
       <FeedbackNotice type="info" text="FEN chats help posters and helpers agree details after applying or selecting." />
       <Pressable style={styles.clearButton} onPress={handleClearOldChats} disabled={clearingOld}>
         <Text style={styles.clearButtonText}>{clearingOld ? "Clearing..." : "Clear old inactive chats"}</Text>

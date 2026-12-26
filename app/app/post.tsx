@@ -1,3 +1,4 @@
+import { budgetHint, parseBudget } from "../../lib/budget";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -17,7 +18,7 @@ import { isValidPostcodeDistrict, normalizePostcodeDistrict } from "../../lib/po
 import { useTheme } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
 import { BrandedScene } from "../../components/ui/BrandedBackground";
-import { buildJobDraft, inferJobBudget } from "../../lib/jobDraft";
+import { buildJobDraft, inferJobBudget, hasPrivateDetails, privacyHint } from "../../lib/jobDraft";
 import {
   applyJobSuggestion,
   isLatestSuggestionRequest,
@@ -168,6 +169,14 @@ function suggestBudget(category: Category, titleText: string, baseBudget: number
 function getValidPreferredStartAt(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
+  const local = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})$/);
+  if (local) {
+    const [, day, month, year, hour, minute] = local.map(Number);
+    const date = new Date(year, month - 1, day, hour, minute);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day ||
+      date.getHours() !== hour || date.getMinutes() !== minute) return undefined;
+    return date.toISOString();
+  }
   if (!/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) return undefined;
   const date = new Date(trimmed);
   if (Number.isNaN(date.getTime())) return undefined;
@@ -193,6 +202,7 @@ export default function PostScreen() {
   const [draftInput, setDraftInput] = useState("");
   const [draftStatus, setDraftStatus] = useState<{ type: "info" | "warning"; text: string } | null>(null);
   const [toolsSupplied, setToolsSupplied] = useState(true);
+  const submitting = useRef<"idle" | "saving" | "posted">("idle");
   const [posting, setPosting] = useState(false);
   const [aiSuggesting, setAiSuggesting] = useState(false);
   const [aiSuggested, setAiSuggested] = useState(false);
@@ -223,8 +233,11 @@ export default function PostScreen() {
     useCallback(() => {
       setPostSuccess(null);
       setPostError(null);
-      setPostedJobId(null);
-      setPosting(false);
+      if (submitting.current !== "saving") {
+        submitting.current = "idle";
+        setPostedJobId(null);
+        setPosting(false);
+      }
       setLocating(false);
       return () => { locationRequestRef.current += 1; };
     }, [])
@@ -275,7 +288,7 @@ export default function PostScreen() {
     const timer = setTimeout(() => {
       const safety = checkJobSafety({ title, description });
       if (safety.action === "block") {
-        setModerationBlock(safety.reason || "This job is not allowed on FEN MVP.");
+        setModerationBlock(safety.reason || "This job is not allowed on FEN.");
         setModerationWarning(null);
         return;
       }
@@ -322,9 +335,7 @@ export default function PostScreen() {
         }
         const miles = estimateMiles(fromPoint, toPoint);
         const detected = detectCategory(title);
-        const baseBudget = Number.isFinite(Number(budget)) && Number(budget) > 0
-          ? Number(budget)
-          : detected?.budget ?? 20;
+        const baseBudget = parseBudget(budget) ?? detected?.budget ?? 20;
         setTravelEstimate({
           miles,
           suggestedBudget: suggestBudget(detectedCategory, title, baseBudget, miles),
@@ -392,10 +403,9 @@ export default function PostScreen() {
     if (!preferredTime.trim() && draft.preferredTime) setPreferredTime(draft.preferredTime);
     if (!urgencySelected) setUrgency("Flexible");
     setDraftInput("");
-    const rounded = !budget.trim() && draft.budget && roundToFive(Number(draft.budget)) !== Number(draft.budget);
     setDraftStatus({
       type: "info",
-      text: `Check the details below and remove anything private before posting.${rounded ? " The budget is rounded to the nearest \u00a35 when posted." : ""}`,
+      text: "Check the price and details below. Remove anything private before posting.",
     });
   }
 
@@ -460,7 +470,6 @@ export default function PostScreen() {
         const suggestion = await requestJobSuggestion(
           { title: requestedTitle, category: detectedCategory },
           async ({ title: suggestionTitle }) => {
-            await new Promise((resolve) => setTimeout(resolve, 600));
             const detected = detectCategory(suggestionTitle);
             if (!detected) return null;
             return {
@@ -550,17 +559,18 @@ export default function PostScreen() {
     setCategoryOverridden(true);
   }
 
-  async function submitJob() {
-    if (posting || postedJobId) return;
+  async function submitJob(parsedBudget: number) {
+    if (submitting.current !== "idle" || posting || postedJobId) return;
+    submitting.current = "saving";
     try {
       setPosting(true);
       setPostError(null);
       setPostSuccess(null);
       const postcodeValue = normalizePostcodeDistrict(locationPostcode);
-      await doPost(postcodeValue);
+      await doPost(postcodeValue, parsedBudget);
     } catch (err: any) {
       const message = err?.message || "Something went wrong.";
-      console.log("Could not post job", message, err);
+      if (submitting.current === "saving") submitting.current = "idle";
       setPostError(message);
       Alert.alert("Could not post", message);
     } finally {
@@ -568,17 +578,19 @@ export default function PostScreen() {
     }
   }
 
-  async function doPost(postcodeValue: string) {
+  async function doPost(postcodeValue: string, parsedBudget: number) {
     const job = await postJob({
       title: title.trim(),
       description: description.trim(),
-      budget_gbp: roundToFive(parseFloat(budget)),
+      budget_gbp: parsedBudget,
       postcode: postcodeValue,
       category: detectedCategory,
       urgency,
       tools_supplied: toolsSupplied,
       preferred_start_at: getValidPreferredStartAt(preferredTime),
+      ...(showPostcodes ? { collectionPostcode: fromPostcode, deliveryPostcode: toPostcode } : {}),
     });
+    submitting.current = "posted";
     setPostedJobId(job.id);
     let photoCount = 0;
     if (selectedImages.length > 0) {
@@ -620,10 +632,21 @@ export default function PostScreen() {
       Alert.alert("Check job area", "Enter a valid postcode area, for example DN11, S80, or LS1.");
       return;
     }
-    const parsedBudget = Number(budget);
-    if (!Number.isFinite(parsedBudget) || parsedBudget <= 0) {
-      setPostError("Enter a valid budget in GBP. Budgets are rounded to the nearest £5.");
-      Alert.alert("Invalid budget", "Enter a valid budget in GBP. Budgets are rounded to the nearest £5.");
+    if (hasPrivateDetails(title) || hasPrivateDetails(description)) {
+      setPostError(privacyHint);
+      Alert.alert("Check your public details", privacyHint);
+      return;
+    }
+    if (preferredTime.trim() && !getValidPreferredStartAt(preferredTime)) {
+      const hint = "Use day/month/year and a 24-hour time, such as 25/12/2030 14:30, or leave it blank.";
+      setPostError(hint);
+      Alert.alert("Check the preferred time", hint);
+      return;
+    }
+    const parsedBudget = parseBudget(budget);
+    if (parsedBudget === null) {
+      setPostError(budgetHint);
+      Alert.alert("Invalid budget", budgetHint);
       return;
     }
     if (moderationBlock) {
@@ -645,7 +668,7 @@ export default function PostScreen() {
     }
     const safetyResult = checkJobSafety({ title, description });
     if (safetyResult.action === "block") {
-      const message = safetyResult.reason || "This job is not allowed on FEN MVP.";
+      const message = safetyResult.reason || "This job is not allowed on FEN.";
       setPostError(message);
       Alert.alert("Post not allowed", message);
       return;
@@ -675,7 +698,7 @@ export default function PostScreen() {
         message: "Your post may include service-advert wording. If this is genuinely a one-off help request, you can continue. Otherwise, rewrite it first.",
         confirmText: "Post anyway",
         cancelText: "Cancel",
-        onConfirm: submitJob,
+        onConfirm: () => submitJob(parsedBudget),
       });
       return;
     }
@@ -695,11 +718,11 @@ export default function PostScreen() {
         message: "This looks very similar to one of your recent posts. Please only repost if this is genuinely a new job.",
         confirmText: "Post anyway",
         cancelText: "Edit",
-        onConfirm: submitJob,
+        onConfirm: () => submitJob(parsedBudget),
       });
       return;
     }
-    await submitJob();
+    await submitJob(parsedBudget);
   }
 
   const canPost = title.trim() && description.trim() && budget.trim() && isValidPostcodeDistrict(locationPostcode) && !moderationBlock && (!showPostcodes || (isValidPostcodeDistrict(fromPostcode) && isValidPostcodeDistrict(toPostcode))) && !locating && !posting && !postedJobId;
@@ -720,7 +743,8 @@ export default function PostScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <BrandedScene variant="outreach" />
       <Text style={styles.title}>Post a job</Text>
-      <Text style={styles.subtitle}>Keep it simple. The aim is to post in under a minute.</Text>
+      <Text style={styles.subtitle}>Describe what you need, where and how much you’ll pay.</Text>
+      <FeedbackNotice type="info" text="You can ask for a one-off local need too: ‘Does anyone have a drill I can borrow for one day? I can pay £10.’ Use Other for borrowing requests. Agree the item’s condition, safe use, collection, return time and responsibility for loss or damage in private before proceeding. FEN does not insure items or hold deposits." />
       <FeedbackNotice type="info" text="Clear task details help nearby FEN helpers decide if they can apply." />
 
       <View style={styles.categorySection}>
@@ -754,6 +778,7 @@ export default function PostScreen() {
       </View>
 
       <TextInput
+        accessibilityLabel="Job title"
         placeholder="Job title"
         placeholderTextColor={theme.colors.placeholder}
         style={styles.input}
@@ -806,6 +831,8 @@ export default function PostScreen() {
           {CATEGORY_OPTIONS.map((category) => (
             <Pressable
               key={category}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: detectedCategory === category, disabled: posting }}
               style={[styles.categoryChip, detectedCategory === category && styles.categoryChipActive]}
               onPress={() => handleSelectCategory(category)}
               disabled={posting}
@@ -830,6 +857,7 @@ export default function PostScreen() {
       </Pressable>
 
       <TextInput
+        accessibilityLabel="Job description"
         placeholder="Description"
         placeholderTextColor={theme.colors.placeholder}
         style={[styles.input, styles.textArea, aiSuggested && styles.aiFilled]}
@@ -846,9 +874,10 @@ export default function PostScreen() {
         <FeedbackNotice type="error" text={moderationBlock} />
       )}
 
-      <TextInput accessibilityLabel="Budget in GBP" placeholder="Budget in GBP" placeholderTextColor={theme.colors.placeholder} style={[styles.input, aiSuggested && styles.aiFilled]} keyboardType="numeric" value={budget} onChangeText={(text: string) => { setBudgetOverride(text); setAiSuggested(false); }} />
+      <Text style={styles.postcodeHint}>Total pay for this job, for example £7.50. You can change any suggestion.</Text>
+      <TextInput accessibilityLabel="Budget in GBP" placeholder="Budget in GBP" placeholderTextColor={theme.colors.placeholder} style={[styles.input, aiSuggested && styles.aiFilled]} keyboardType="decimal-pad" value={budget} onChangeText={(text: string) => { setBudgetOverride(text); setAiSuggested(false); }} />
       {budgetOverride === null && inferredBudget ? (
-        <Text style={styles.postcodeHint}>From your description.{roundToFive(Number(inferredBudget)) !== Number(inferredBudget) ? " Rounded to the nearest \u00a35 when posted." : ""}</Text>
+        <Text style={styles.postcodeHint}>From your description. Check the price before posting.</Text>
       ) : null}
 
       <TextInput
@@ -870,8 +899,8 @@ export default function PostScreen() {
 
       {showPostcodes ? (
         <>
-          <TextInput placeholder="From postcode area" placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="characters" value={fromPostcode} onChangeText={setFromPostcode} />
-          <TextInput placeholder="To postcode area" placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="characters" value={toPostcode} onChangeText={setToPostcode} />
+          <TextInput accessibilityLabel="Collection postcode area" placeholder="From postcode area" placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="characters" value={fromPostcode} onChangeText={setFromPostcode} />
+          <TextInput accessibilityLabel="Delivery postcode area" placeholder="To postcode area" placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="characters" value={toPostcode} onChangeText={setToPostcode} />
           {movingEstimate ? (
             <View style={styles.estimateCard}>
               <Ionicons name="navigate" size={14} color={theme.colors.accent} />
@@ -890,7 +919,7 @@ export default function PostScreen() {
           <Text style={styles.label}>Urgency</Text>
           <View style={styles.pillRow}>
             {(["Need now", "Today", "Flexible"] as Urgency[]).map((u) => (
-              <Pressable key={u} style={[urgency === u ? styles.pillActive : styles.pill]} onPress={() => { setUrgency(u); setUrgencySelected(true); }}>
+              <Pressable key={u} accessibilityRole="radio" accessibilityState={{ checked: urgency === u }} style={[urgency === u ? styles.pillActive : styles.pill]} onPress={() => { setUrgency(u); setUrgencySelected(true); }}>
                 <Text style={urgency === u ? styles.pillActiveText : styles.pillText}>{u}</Text>
               </Pressable>
             ))}
@@ -898,14 +927,15 @@ export default function PostScreen() {
         </View>
       </View>
 
-      <TextInput placeholder="Preferred time (optional)" placeholderTextColor={theme.colors.placeholder} style={styles.input} value={preferredTime} onChangeText={setPreferredTime} />
+      <Text style={styles.postcodeHint}>Optional date and time, for example 25/12/2030 14:30.</Text>
+      <TextInput accessibilityLabel="Preferred time (optional)" placeholder="Preferred time (optional)" placeholderTextColor={theme.colors.placeholder} style={styles.input} value={preferredTime} onChangeText={setPreferredTime} />
 
       <View style={styles.switchRow}>
         <View style={styles.flex}>
           <Text style={styles.label}>Tools supplied</Text>
           <Text style={styles.small}>Turn on if the worker does not need to bring tools.</Text>
         </View>
-        <Switch value={toolsSupplied} onValueChange={setToolsSupplied} thumbColor={theme.colors.accent} trackColor={{ false: theme.colors.borderStrong, true: theme.colors.accent }} />
+        <Switch accessibilityLabel="Tools supplied" value={toolsSupplied} onValueChange={setToolsSupplied} thumbColor={theme.colors.accent} trackColor={{ false: theme.colors.borderStrong, true: theme.colors.accent }} />
       </View>
 
       {selectedImages.length > 0 && (
@@ -935,14 +965,14 @@ export default function PostScreen() {
         <FeedbackNotice type="success" text={postSuccess} />
       )}
 
-      <Text style={styles.photoHint}>Add photos to help others understand the job (avoid logos or adverts)</Text>
+      <Text style={styles.photoHint}>Check photos for addresses, faces and personal details. Avoid logos and adverts.</Text>
       {selectedImages.length > 0 ? (
         <Text style={styles.photoNotice}>Selected photos will upload when you post the job.</Text>
       ) : null}
 
       <View style={styles.notice}>
         <Text style={styles.noticeTitle}>Suggestions are guidance only</Text>
-        <Text style={styles.noticeText}>Final job details, pricing, and arrangements are chosen by users. FEN does not process payments in MVP; any money is agreed directly between users.</Text>
+        <Text style={styles.noticeText}>Agree the job, price and payment with your helper. FEN does not handle payments.</Text>
       </View>
 
       <FeedbackNotice
@@ -950,7 +980,7 @@ export default function PostScreen() {
         text="FEN is for local one-off jobs and immediate help requests. Business advertising or repeated service promotion is not allowed."
       />
 
-      <Pressable style={[styles.primaryButton, !canPost && styles.disabledButton]} onPress={handlePost} disabled={!canPost}>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !canPost, busy: posting }} style={[styles.primaryButton, !canPost && styles.disabledButton]} onPress={handlePost} disabled={!canPost}>
         {posting ? (
           <ActivityIndicator size="small" color={theme.colors.accentText} />
         ) : (

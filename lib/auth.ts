@@ -8,6 +8,7 @@ export async function signUp(
   postcode: string,
   transportMode: string = "unspecified"
 ) {
+  if (password.length < 12) throw new Error("Use at least 12 characters for your password.");
   const { data, error } = await supabase.auth.signUp({
     email,
     password,

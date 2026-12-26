@@ -116,3 +116,17 @@ assert.notEqual(browsePoints[0].point.longitude, exactJob.lng);
 assert.deepEqual(geocodeCalls, ["DN11"]);
 
 console.log("map privacy tests passed");
+
+// Expo's classic web chunks must parse ESM libraries without leaving import.meta syntax.
+const { createRequire } = await import("node:module");
+const require = createRequire(import.meta.url);
+const babel = require("@babel/core");
+const compiledMeta = babel.transformSync("const location = import.meta.url;", {
+  filename: resolve("web-map-compatibility.js"),
+  caller: { name: "metro", platform: "web", supportsStaticESM: false },
+}).code;
+assert.doesNotMatch(compiledMeta, /import\.meta/);
+for (const name of ["maplibre-gl-worker.mjs", "maplibre-gl-shared.mjs"]) {
+  assert.equal(readFileSync(`public/maplibre/${name}`, "utf8"), readFileSync(`node_modules/maplibre-gl/dist/${name}`, "utf8"));
+}
+assert.match(readFileSync("components/jobs/StreetBrowseMap.web.tsx", "utf8"), /setWorkerUrl\(new URL\("\/maplibre\/maplibre-gl-worker\.mjs"/);

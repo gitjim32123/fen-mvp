@@ -68,7 +68,7 @@ export default function ProfitabilityCard({ job }: ProfitabilityCardProps) {
         if (!taskDurationMinutes) {
           setState({
             status: "unavailable",
-            reason: "Profitability unavailable until a task duration is configured.",
+            reason: "We need an estimate of how long the job takes.",
           });
           return;
         }
@@ -76,7 +76,7 @@ export default function ProfitabilityCard({ job }: ProfitabilityCardProps) {
         if (!Number.isFinite(jobPricePence) || jobPricePence <= 0) {
           setState({
             status: "unavailable",
-            reason: "Profitability unavailable until job pay is known.",
+            reason: "Earnings estimate unavailable until job pay is known.",
           });
           return;
         }
@@ -84,7 +84,7 @@ export default function ProfitabilityCard({ job }: ProfitabilityCardProps) {
         if (!jobPostcode) {
           setState({
             status: "unavailable",
-            reason: "Profitability unavailable until the job area is known.",
+            reason: "Earnings estimate unavailable until the job area is known.",
           });
           return;
         }
@@ -94,7 +94,7 @@ export default function ProfitabilityCard({ job }: ProfitabilityCardProps) {
         if (!jobLocation) {
           setState({
             status: "unavailable",
-            reason: "Profitability unavailable because the job area could not be mapped.",
+            reason: "Earnings estimate unavailable because the job area could not be mapped.",
           });
           return;
         }
@@ -106,7 +106,7 @@ export default function ProfitabilityCard({ job }: ProfitabilityCardProps) {
         if (!mode) {
           setState({
             status: "unavailable",
-            reason: "Profitability unavailable until a supported worker travel mode is set.",
+            reason: "Earnings estimate unavailable until a supported worker travel mode is set.",
           });
           return;
         }
@@ -116,7 +116,7 @@ export default function ProfitabilityCard({ job }: ProfitabilityCardProps) {
         if (!workerLocation) {
           setState({
             status: "unavailable",
-            reason: "Profitability unavailable until your current location or profile area is available.",
+            reason: "Earnings estimate unavailable until your current location or profile area is available.",
           });
           return;
         }
@@ -175,21 +175,21 @@ export default function ProfitabilityCard({ job }: ProfitabilityCardProps) {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.sectionTitle}>Earnings impact</Text>
+      <Text style={styles.sectionTitle}>Estimated earnings</Text>
 
       {state.status === "loading" || state.status === "idle" ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator size="small" color={theme.colors.accent} />
-          <Text style={styles.loadingText}>Loading profitability...</Text>
+          <Text style={styles.loadingText}>Estimating earnings...</Text>
         </View>
       ) : state.status === "failed" ? (
-        <Notice title="Profitability unavailable" text={state.reason} styles={styles} />
+        <Notice title="Earnings estimate unavailable" text={state.reason} styles={styles} />
       ) : state.status === "unavailable" ? (
-        <Notice title="Profitability unavailable" text={state.reason} styles={styles} />
+        <Notice title="Earnings estimate unavailable" text={state.reason} styles={styles} />
       ) : readyState ? (
         <>
           <View style={styles.statusHeader}>
-            <Text style={styles.sourceText}>Using verified {readyState.modeLabel.toLowerCase()} travel data.</Text>
+            <Text style={styles.sourceText}>Assumes {taskDurationMinutes} minutes of work and travel there by {readyState.modeLabel.toLowerCase()}. Return travel is extra.</Text>
             <View style={[styles.statusBadge, statusBadgeStyle(styles, readyState.analysis.status)]}>
               <Text style={styles.statusBadgeText}>{profitabilityStatusLabel(readyState.analysis)}</Text>
             </View>
@@ -200,7 +200,7 @@ export default function ProfitabilityCard({ job }: ProfitabilityCardProps) {
             <Metric label="Travel Cost" value={formatPence(readyState.analysis.travel_cost_pence)} styles={styles} />
             <Metric label="Net Earnings" value={formatPence(readyState.analysis.net_earnings_pence)} styles={styles} />
             <Metric
-              label="Effective Hourly Rate"
+              label="Estimated hourly rate"
               value={formatHourlyRate(readyState.analysis.effective_hourly_rate_pence)}
               styles={styles}
             />

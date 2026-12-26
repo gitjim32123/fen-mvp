@@ -1,3 +1,4 @@
+import { MapDataAttribution } from "./MapDataAttribution";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -180,8 +181,8 @@ function NativeMapLibreBrowseMap({
           </View>
         )}
 
-        {attribution ? <Text style={styles.attribution} numberOfLines={1}>{attribution}</Text> : null}
       </View>
+      <MapDataAttribution kind="map" providerCredit={attribution} />
     </View>
   );
 }
@@ -212,6 +213,5 @@ function createStyles(theme: Theme) {
     openButtonText: { color: theme.colors.accentText, fontSize: 12, fontWeight: "800" },
     hint: { position: "absolute", bottom: 28, alignSelf: "center", paddingHorizontal: 13, paddingVertical: 8, borderRadius: 14, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
     hintText: { color: theme.colors.muted, fontSize: 11, fontWeight: "700" },
-    attribution: { position: "absolute", right: 7, bottom: 5, maxWidth: "70%", color: theme.colors.muted, fontSize: 9, backgroundColor: theme.colors.surface },
   });
 }

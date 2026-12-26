@@ -5,6 +5,7 @@
   },
   "build": {
     "preview": {
+      "node": "24.23.0",
       "distribution": "internal",
       "environment": "preview",
       "autoIncrement": true,

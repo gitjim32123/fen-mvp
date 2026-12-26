@@ -128,7 +128,7 @@ export function FeedbackNotice({
   const styles = usePremiumStyles();
   const feedback = getFeedbackStyles(type, styles);
   return (
-    <View style={[styles.feedback, feedback.box]}>
+    <View accessibilityLiveRegion={type === "error" ? "assertive" : "polite"} accessibilityRole={type === "error" ? "alert" : undefined} style={[styles.feedback, feedback.box]}>
       {title ? <Text style={[styles.feedbackTitle, feedback.title]}>{title}</Text> : null}
       <Text style={[styles.feedbackText, feedback.text]}>{text}</Text>
     </View>

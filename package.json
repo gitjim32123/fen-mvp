@@ -2,6 +2,9 @@
   "name": "fen-mvp",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
@@ -10,16 +13,20 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "audit:unused": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
-    "test": "npm run test:route-quotes && npm run test:profitability && npm run test:job-matching && npm run test:job-suggestions && npm run test:map-privacy && npm run test:applications && npm run test:job-lifecycle && npm run test:messaging-photos && npm run test:auth-inputs",
+    "test": "npm run test:route-quotes && npm run test:profitability && npm run test:job-matching && npm run test:job-suggestions && npm run test:map-privacy && npm run test:applications && npm run test:job-lifecycle && npm run test:my-jobs && npm run test:messaging-photos && npm run test:auth-inputs && npm run test:password-recovery && npm run test:journey && npm run test:dependency-compatibility",
     "test:route-quotes": "node scripts/test-route-quotes.mjs",
     "test:profitability": "node scripts/test-profitability.mjs",
     "test:job-matching": "node scripts/test-job-matching.mjs",
     "test:job-suggestions": "node scripts/test-job-suggestions.mjs",
     "test:map-privacy": "node scripts/test-map-privacy.mjs",
     "test:applications": "node scripts/test-applications.mjs",
+    "test:journey": "node scripts/test-journey.mjs && node scripts/test-open-code-items.mjs && node scripts/test-reports.mjs && node scripts/test-contact.mjs",
+    "test:my-jobs": "node scripts/test-my-jobs.mjs",
     "test:job-lifecycle": "node scripts/test-job-lifecycle.mjs",
     "test:messaging-photos": "node scripts/test-messaging-photos.mjs",
-    "test:auth-inputs": "node scripts/test-auth-inputs.mjs"
+    "test:auth-inputs": "node scripts/test-auth-inputs.mjs",
+    "test:password-recovery": "node scripts/test-password-recovery.mjs",
+    "test:dependency-compatibility": "node scripts/test-dependency-compatibility.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -27,6 +34,8 @@
     "@maplibre/maplibre-react-native": "^11.3.8",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@supabase/supabase-js": "^2.101.1",
+    "decode-uri-component": "file:vendor/decode-uri-component",
+    "decode-uri-component-patched": "npm:decode-uri-component@0.5.1",
     "expo": "~54.0.37",
     "expo-constants": "~18.0.14",
     "expo-font": "~14.0.11",
@@ -46,7 +55,9 @@
     "react-native-screens": "~4.16.0",
     "react-native-svg": "15.12.1",
     "react-native-url-polyfill": "^3.0.0",
-    "react-native-web": "^0.21.0"
+    "react-native-web": "^0.21.0",
+    "image-size": "file:vendor/image-size",
+    "image-size-patched": "npm:image-size@2.4.0"
   },
   "devDependencies": {
     "@babel/core": "^7.26.0",
@@ -56,6 +67,20 @@
     "typescript": "~5.9.2"
   },
   "overrides": {
-    "postcss": "8.5.33"
+    "postcss": "8.5.33",
+    "decode-uri-component": "$decode-uri-component",
+    "semver@>=7": "7.8.6",
+    "tar": "8.2.1",
+    "glob@>=9": "15.0.14",
+    "minimatch@>=7": "11.0.26",
+    "image-size": "$image-size",
+    "xcode": "4.0.0",
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "domutils": "4.1.2",
+    "http-cache-semantics": "4.3.0",
+    "@expo/ngrok": {
+      "uuid": "11.1.1"
+    }
   }
 }

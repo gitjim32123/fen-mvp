@@ -28,15 +28,35 @@ export async function geocodePostcode(postcode: string): Promise<PostcodePoint |
     const json = await response.json();
     const result = json?.result;
     if (typeof result?.latitude !== "number" || typeof result?.longitude !== "number") return null;
+    if (!Number.isFinite(result.latitude) || !Number.isFinite(result.longitude) || Math.abs(result.latitude) > 90 || Math.abs(result.longitude) > 180) return null;
     return { latitude: result.latitude, longitude: result.longitude };
   } catch {
     return null;
   }
 }
 
+// Cache district centres only, never GPS positions or exact addresses.
+const districtPoints = new Map<string, PostcodePoint>();
+const pendingDistricts = new Map<string, Promise<PostcodePoint | null>>();
+
 export async function geocodePostcodeArea(postcode: string): Promise<PostcodePoint | null> {
   const district = normalizePostcodeDistrict(postcode);
-  return district ? geocodePostcode(district) : null;
+  if (!district) return null;
+  const cached = districtPoints.get(district);
+  if (cached) return { ...cached };
+  let pending = pendingDistricts.get(district);
+  if (!pending) {
+    pending = geocodePostcode(district).then(point => {
+      if (point) {
+        if (districtPoints.size >= 100) districtPoints.delete(districtPoints.keys().next().value!);
+        districtPoints.set(district, point);
+      }
+      return point;
+    }).finally(() => pendingDistricts.delete(district));
+    pendingDistricts.set(district, pending);
+  }
+  const point = await pending;
+  return point && { ...point };
 }
 
 export async function reverseGeocodePostcodeArea({ latitude, longitude }: PostcodePoint): Promise<string | null> {

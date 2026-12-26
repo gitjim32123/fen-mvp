@@ -1,8 +1,10 @@
+import ReportForm from "../../../components/legal/ReportForm";
+import { startFocusedRefresh } from "../../../lib/focusedRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { getConversation, getConversationLifecycle, getMessages, sendMessage } from "../../../lib/messaging";
-import { hasReported, submitReport } from "../../../lib/reports";
+import { submitReport } from "../../../lib/reports";
 import { supabase } from "../../../lib/supabase";
 import type { Conversation, Message } from "../../../lib/types";
 import { FeedbackNotice, LoadingState, SignInRequired } from "../../../components/ui/Premium";
@@ -26,9 +28,10 @@ export default function ConversationScreen() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [conversationFeedback, setConversationFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [reportingConversation, setReportingConversation] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [requiresSignIn, setRequiresSignIn] = useState(false);
   const conversationRequestIdRef = useRef(0);
-  const conversationPollInFlightRef = useRef<Promise<void> | null>(null);
+  const sendingRef = useRef(false);
   const mountedRef = useRef(false);
 
   useEffect(() => {
@@ -78,38 +81,20 @@ export default function ConversationScreen() {
       }
   }, [conversationId]);
 
-  useEffect(() => {
-    setSendError(null);
-    setConversationFeedback(null);
-    loadConversation();
-    return () => { conversationRequestIdRef.current++; };
-  }, [loadConversation]);
-
   useFocusEffect(
     useCallback(() => {
       setSendError(null);
       setConversationFeedback(null);
-      loadConversation(false);
-      return () => { conversationRequestIdRef.current++; };
+      const stop = startFocusedRefresh(loadConversation, 4000);
+      return () => {
+        stop();
+        conversationRequestIdRef.current++;
+      };
     }, [loadConversation])
   );
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (conversationPollInFlightRef.current) return;
-      const poll = loadConversation(false);
-      conversationPollInFlightRef.current = poll;
-      void poll.finally(() => {
-        if (conversationPollInFlightRef.current === poll) conversationPollInFlightRef.current = null;
-      });
-    }, 4000);
-    return () => {
-      conversationRequestIdRef.current++;
-      clearInterval(timer);
-    };
-  }, [loadConversation]);
-
   async function handleSend() {
+    if (sendingRef.current || isReadOnly) return;
     if (!newMessage.trim()) {
       setSendError("Enter a message before sending.");
       return;
@@ -119,6 +104,7 @@ export default function ConversationScreen() {
       return;
     }
     try {
+      sendingRef.current = true;
       setSending(true);
       setSendError(null);
       setConversationFeedback(null);
@@ -129,13 +115,14 @@ export default function ConversationScreen() {
       await loadConversation(false);
       if (!mountedRef.current) return;
       if ((msg as any).activity_warning) {
-        setSendError(`Message sent, but recent activity could not refresh: ${(msg as any).activity_warning}`);
+        setSendError("Message sent. Recent activity may take a moment to update.");
       }
     } catch (err: any) {
       if (!mountedRef.current) return;
       setSendError(err?.message || "Message could not be sent.");
       Alert.alert("Could not send", err?.message || "Something went wrong.");
     } finally {
+      sendingRef.current = false;
       if (mountedRef.current) setSending(false);
     }
   }
@@ -163,41 +150,38 @@ export default function ConversationScreen() {
   const conversationLifecycle = getConversationLifecycle(conversation, currentUserId);
   const isReadOnly = !conversationLifecycle.isActive;
 
-  async function handleReportConversation() {
+  async function handleReportConversation(reason: string, details: string) {
     if (!currentUserId) {
       setSendError("Sign in before reporting this conversation.");
       Alert.alert("Sign in required", "Sign in before reporting this conversation.");
-      return;
+      return false;
     }
     if (!conversation?.job_id || !conversationId) {
       setConversationFeedback({ type: "error", text: "Report could not be sent because this conversation is missing job details." });
-      return;
+      return false;
     }
     try {
       setReportingConversation(true);
       setSendError(null);
       setConversationFeedback(null);
-      const alreadyReported = await hasReported(conversation.job_id, currentUserId);
-      if (!alreadyReported) {
-        await submitReport({
-          jobId: conversation.job_id,
-          reporterId: currentUserId,
-          reason: "Inappropriate content",
-          details: `Reported from conversation ${conversationId}. User was advised to keep screenshots if unsafe.`,
-        });
-      }
-      if (!mountedRef.current) return;
-      const text = alreadyReported
-        ? "You have already sent a report for this job. Please keep screenshots if unsafe."
-        : "Report sent. Please keep screenshots if unsafe.";
+      await submitReport({
+        jobId: conversation.job_id,
+        reporterId: currentUserId,
+        reason,
+        details: `Conversation ${conversationId}. ${details}`.trim(),
+      });
+      if (!mountedRef.current) return false;
+      const text = "Report sent. If there is immediate danger, call 999. Do not save or share illegal imagery.";
       setConversationFeedback({ type: "success", text });
       Alert.alert("Report sent", text);
+      return true;
     } catch (err: any) {
       console.log("Could not report conversation", err?.message);
-      if (!mountedRef.current) return;
-      const text = "Report could not be sent. Please keep screenshots if unsafe.";
+      if (!mountedRef.current) return false;
+      const text = "Report could not be sent. If there is immediate danger, call 999. Do not save or share illegal imagery.";
       setConversationFeedback({ type: "error", text });
       Alert.alert("Could not send report", text);
+      return false;
     } finally {
       if (mountedRef.current) setReportingConversation(false);
     }
@@ -234,7 +218,8 @@ export default function ConversationScreen() {
               <Text style={styles.smallButtonText}>Open job</Text>
             </Pressable>
           ) : null}
-          <Pressable style={styles.smallButton} onPress={handleReportConversation} disabled={reportingConversation}>
+          <ReportForm visible={reportOpen} onClose={() => setReportOpen(false)} onSubmit={handleReportConversation} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Report conversation" style={styles.smallButton} onPress={() => setReportOpen(true)} disabled={reportingConversation}>
             <Text style={styles.smallButtonText}>{reportingConversation ? "Reporting..." : "Report conversation"}</Text>
           </Pressable>
         </View>
@@ -254,7 +239,7 @@ export default function ConversationScreen() {
           }
         />
       ) : (
-        <FeedbackNotice type="info" text="Keep arrangements clear. FEN does not process payments in this MVP." />
+        <FeedbackNotice type="info" text="Agree the job and payment here. FEN does not handle payments." />
       )}
 
       <View style={styles.guidancePanel}>
@@ -305,6 +290,7 @@ export default function ConversationScreen() {
         <View style={styles.composerRow}>
           <TextInput
             style={styles.input}
+            accessibilityLabel="Message"
             placeholder={isReadOnly ? "Chat is read-only" : "Type a message..."}
             placeholderTextColor={theme.colors.placeholder}
             value={newMessage}
@@ -315,6 +301,9 @@ export default function ConversationScreen() {
           />
           <Pressable
             style={[styles.sendButton, (!newMessage.trim() || sending || isReadOnly) && styles.sendButtonDisabled]}
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
+            accessibilityState={{ busy: sending, disabled: !newMessage.trim() || sending || isReadOnly }}
             onPress={handleSend}
             disabled={!newMessage.trim() || sending || isReadOnly}
           >

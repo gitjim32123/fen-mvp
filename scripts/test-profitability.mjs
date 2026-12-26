@@ -105,7 +105,7 @@ assert.equal(profitability.formatSecondsAsMinutes(null), "Unavailable");
 
 assert.equal(
   profitability.profitabilityStatusLabel({ status: "available", confidence: "HIGH" }),
-  "Verified"
+  "High confidence"
 );
 assert.equal(
   profitability.profitabilityStatusLabel({ status: "partial", confidence: "MEDIUM" }),
@@ -147,6 +147,14 @@ const analysis = await profitability.fetchJobProfitability({
 });
 
 assert.equal(analysis.status, "available");
+assert.equal(profitability.formatSecondsAsMinutes(0), "0 min");
+assert.equal(profitability.formatSecondsAsMinutes(-1), "Unavailable");
+for (const invalid of [{job_price_pence: 1500}, {task_duration_seconds: 60}, {travel_cost_pence: null}, {net_earnings_pence: 2000}]) {
+  sandbox.fetch = async () => ({ ok: true, json: async () => ({ ...analysis, ...invalid }) });
+  await assert.rejects(profitability.fetchJobProfitability({
+    jobPricePence: 2000, taskDurationMinutes: 60, jobLocation: {}, workerLocation: {}, mode: "walk",
+  }), /couldn't check/);
+}
 assert.equal(capturedRequest.url, "http://localhost:8000/v1/jobs/profitability/analyze");
 const body = JSON.parse(capturedRequest.options.body);
 assert.deepEqual(body.job.location, { lat: 53.6, lon: -1.2 });

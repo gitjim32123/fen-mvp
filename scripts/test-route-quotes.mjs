@@ -224,3 +224,11 @@ await assert.rejects(
 assert.equal(routeQuotes.routeQuoteFailureMessage(new TypeError("Failed to fetch")), "Route service unavailable");
 
 console.log("route quote tests passed");
+
+// Mixed-status transit fare must never be shown as free from another cost field.
+assert.equal(routeQuotes.formatRouteQuoteCost({ mode:"bus", status:"available", fare:{status:"unavailable"}, cost:{status:"available", amount_pence:0} }), null);
+assert.equal(routeQuotes.formatRouteQuoteCost({ mode:"train", status:"available", fare:{status:"available", amount_pence:750}, cost:{status:"available", amount_pence:0} }), "£7.50");
+assert.equal(routeQuotes.formatRouteQuoteCost({ mode:"bus", status:"available", fare:{status:"available", amount_pence:0} }), "Free");
+assert.equal(routeQuotes.formatRouteQuoteCost({ mode:"walk", status:"unavailable", cost:{status:"available", amount_pence:0} }), null);
+assert.equal(routeQuotes.formatRouteQuoteCost({ mode:"walk", status:"available", cost:{status:"available", amount_pence:-1} }), null);
+console.log("Mixed-status transit fares and invalid values checked.");

@@ -1,3 +1,9 @@
+import ReportForm from "../../../components/legal/ReportForm";
+import { MapDataAttribution } from "../../../components/jobs/MapDataAttribution";
+import { startFocusedRefresh } from "../../../lib/focusedRefresh";
+import { budgetHint, parseBudget } from "../../../lib/budget";
+import { hasPrivateDetails, privacyHint } from "../../../lib/jobDraft";
+import { checkJobSafety, scoreBusinessAdRisk } from "../../../lib/moderation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -43,7 +49,7 @@ import {
   getTravelEstimateUnavailableText,
 } from "../../../lib/geocoding";
 import { createOrOpenConversation } from "../../../lib/messaging";
-import { hasReported, submitReport } from "../../../lib/reports";
+import { submitReport } from "../../../lib/reports";
 import { supabase } from "../../../lib/supabase";
 import { getProfileTravelArea } from "../../../lib/profiles";
 import type { Application, Job } from "../../../lib/types";
@@ -208,7 +214,6 @@ export default function JobDetailScreen() {
   const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
   const jobLoadRequestIdRef = useRef(0);
   const photoLoadRequestIdRef = useRef(0);
-  const jobPollInFlightRef = useRef<Promise<void> | null>(null);
   const mountedRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -250,6 +255,7 @@ export default function JobDetailScreen() {
   });
   const [openingConversation, setOpeningConversation] = useState(false);
   const [reportingJob, setReportingJob] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -303,11 +309,7 @@ export default function JobDetailScreen() {
 
       setJob(data);
       setStartTime(data.agreed_start_at || data.preferred_start_at || "");
-      setEditTitle(data.title || "");
-      setEditDescription(data.description || "");
-      setEditBudget(String(data.budget_gbp ?? ""));
-      setEditCategory(data.category || "");
-      setEditPostcode(normalizePostcodeDistrict((data as any).postcode_district) || normalizePostcodeDistrict(data.postcode) || "");
+      // openEditJob owns the draft. Polling must not overwrite unsaved edits.
 
       const { data: { user } } = await supabase.auth.getUser();
       if (!isCurrentRequest()) return;
@@ -397,13 +399,6 @@ export default function JobDetailScreen() {
   }, [jobId, resetFeedback]);
 
   useEffect(() => {
-    loadJobState(true, true);
-    return () => {
-      jobLoadRequestIdRef.current++;
-    };
-  }, [loadJobState]);
-
-  useEffect(() => {
     const requestId = ++photoLoadRequestIdRef.current;
     setJobPhotos([]);
     setSelectedPhotoUrl(null);
@@ -424,27 +419,13 @@ export default function JobDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadJobState(false, true);
+      const stop = startFocusedRefresh(initial => loadJobState(initial, initial), 6000);
       return () => {
+        stop();
         jobLoadRequestIdRef.current++;
       };
     }, [loadJobState])
   );
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (jobPollInFlightRef.current) return;
-      const poll = loadJobState(false, false);
-      jobPollInFlightRef.current = poll;
-      void poll.finally(() => {
-        if (jobPollInFlightRef.current === poll) jobPollInFlightRef.current = null;
-      });
-    }, 6000);
-    return () => {
-      jobLoadRequestIdRef.current++;
-      clearInterval(timer);
-    };
-  }, [loadJobState]);
 
   const areaText = formatPostcodeAreaLabel((job as any)?.postcode_district, job?.postcode);
   const activeApplications = applications.filter((application) => application.status === "applied");
@@ -714,13 +695,23 @@ export default function JobDetailScreen() {
       setActionMessage({ type: "error", text: "This job cannot be edited from its current state." });
       return;
     }
-    const parsedBudget = Number(editBudget);
+    const parsedBudget = parseBudget(editBudget);
     if (!editTitle.trim() || !editDescription.trim() || !editBudget.trim()) {
       Alert.alert("Missing details", "Title, description, and budget are required.");
       return;
     }
-    if (!Number.isFinite(parsedBudget) || parsedBudget <= 0) {
-      Alert.alert("Invalid budget", "Enter a valid budget in GBP.");
+    if (hasPrivateDetails(editTitle) || hasPrivateDetails(editDescription) || hasPrivateDetails(editCategory)) {
+      Alert.alert("Check your public details", privacyHint);
+      return;
+    }
+    const changes = { title: editTitle, description: editDescription };
+    const safety = checkJobSafety(changes);
+    if (safety.action !== "allow" || scoreBusinessAdRisk(changes).action === "block") {
+      Alert.alert("Check your job", safety.reason || "Describe a one-off local job without business advertising.");
+      return;
+    }
+    if (parsedBudget === null) {
+      Alert.alert("Invalid budget", budgetHint);
       return;
     }
     if (!isValidPostcodeDistrict(editPostcode)) {
@@ -784,40 +775,37 @@ export default function JobDetailScreen() {
     });
   }
 
-  async function handleReport() {
+  async function handleReport(reason: string, details: string) {
     markFeedbackForCurrentJob();
     if (!currentUserId) {
       setActionMessage({ type: "error", text: "Sign in before reporting this job." });
       Alert.alert("Sign in required", "Sign in before reporting this job.");
-      return;
+      return false;
     }
     if (!jobId) {
       setActionMessage({ type: "error", text: "Report could not be sent because this job is missing details." });
-      return;
+      return false;
     }
     try {
       setReportingJob(true);
-      const alreadyReported = await hasReported(jobId, currentUserId);
-      if (!alreadyReported) {
-        await submitReport({
-          jobId,
-          reporterId: currentUserId,
-          reason: "Inappropriate content",
-          details: "Reported from job detail screen. User was advised to keep screenshots if unsafe.",
-        });
-      }
-      if (!mountedRef.current) return;
-      const text = alreadyReported
-        ? "You have already sent a report for this job. Please keep screenshots if unsafe."
-        : "Report sent. Please keep screenshots if unsafe.";
+      await submitReport({
+        jobId: jobId,
+        reporterId: currentUserId,
+        reason,
+        details: `Job detail. ${details}`.trim(),
+      });
+      if (!mountedRef.current) return false;
+      const text = "Report sent. If there is immediate danger, call 999. Do not save or share illegal imagery.";
       setActionMessage({ type: "success", text });
       Alert.alert("Report sent", text);
+      return true;
     } catch (err: any) {
       console.log("Could not report job", err?.message);
-      if (!mountedRef.current) return;
-      const text = "Report could not be sent. Please keep screenshots if unsafe.";
+      if (!mountedRef.current) return false;
+      const text = "Report could not be sent. If there is immediate danger, call 999. Do not save or share illegal imagery.";
       setActionMessage({ type: "error", text });
       Alert.alert("Could not send report", text);
+      return false;
     } finally {
       if (mountedRef.current) setReportingJob(false);
     }
@@ -1043,7 +1031,10 @@ export default function JobDetailScreen() {
         </View>
 
         {isSignedIn && !isPoster && (
-          <RecommendedOptionCard job={job} />
+          <>
+            <RecommendedOptionCard job={job} />
+            {jobMatchingEnabled ? <MapDataAttribution /> : null}
+          </>
         )}
 
         <View style={styles.card}>
@@ -1120,13 +1111,15 @@ export default function JobDetailScreen() {
           </View>
         )}
 
+        {isSignedIn && !isPoster ? <MapDataAttribution /> : null}
+
         <View style={styles.noticeCard}>
           <Text style={styles.noticeTitle}>Safety &amp; platform notice</Text>
           <Text style={styles.noticeText}>
             FEN connects people — it does not provide, guarantee, or supervise the work. You
             are responsible for your own safety and any arrangements you make. FEN does not
-            process payments in MVP; any money is agreed directly between users. FEN is not
-            liable for disputes, losses, or cancellations between users.
+            process payments. Agree payment directly with each other. You can report unsafe or inappropriate behaviour.
+            This notice does not limit your legal rights.
           </Text>
         </View>
 
@@ -1324,6 +1317,7 @@ export default function JobDetailScreen() {
         {isSignedIn && !isPoster && !isSelectedWorker && !hasApplied && !applicationsClosed && !hasSelectedWorker && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Apply</Text>
+            <Text style={styles.noticeText}>You can apply to up to 3 jobs in any 24 hours. Applying is free for everyone.</Text>
             <TextInput
               style={styles.applicationInput}
               placeholder="Optional message to the poster"
@@ -1382,9 +1376,12 @@ export default function JobDetailScreen() {
         )}
 
         {isSignedIn && (
-          <Pressable style={[styles.reportBtn, reportingJob && styles.reportBtnDisabled]} onPress={handleReport} disabled={reportingJob}>
+          <>
+          <ReportForm visible={reportOpen} onClose={() => setReportOpen(false)} onSubmit={handleReport} />
+          <Pressable style={[styles.reportBtn, reportingJob && styles.reportBtnDisabled]} onPress={() => setReportOpen(true)} disabled={reportingJob}>
             <Text style={styles.reportBtnText}>{reportingJob ? "Reporting..." : "Report this job"}</Text>
           </Pressable>
+          </>
         )}
       </ScrollView>
 
@@ -1507,6 +1504,7 @@ export default function JobDetailScreen() {
               <Text style={styles.modalTitle}>Edit job</Text>
               <TextInput
                 style={styles.modalInputSingle}
+                accessibilityLabel="Job title"
                 placeholder="Title"
                 placeholderTextColor={theme.colors.placeholder}
                 value={editTitle}
@@ -1515,6 +1513,7 @@ export default function JobDetailScreen() {
               />
               <TextInput
                 style={styles.modalInput}
+                accessibilityLabel="Job description"
                 placeholder="Description"
                 placeholderTextColor={theme.colors.placeholder}
                 value={editDescription}
@@ -1525,15 +1524,16 @@ export default function JobDetailScreen() {
               />
               <TextInput
                 style={styles.modalInputSingle}
-                placeholder="Budget in GBP"
+                accessibilityLabel="Budget in GBP" placeholder="Budget in GBP"
                 placeholderTextColor={theme.colors.placeholder}
                 value={editBudget}
                 onChangeText={setEditBudget}
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 editable={!savingJob}
               />
               <TextInput
                 style={styles.modalInputSingle}
+                accessibilityLabel="Job category"
                 placeholder="Category"
                 placeholderTextColor={theme.colors.placeholder}
                 value={editCategory}
@@ -1542,6 +1542,7 @@ export default function JobDetailScreen() {
               />
               <TextInput
                 style={styles.modalInputSingle}
+                accessibilityLabel="Job postcode area"
                 placeholder="Where is the job? First part only"
                 placeholderTextColor={theme.colors.placeholder}
                 value={editPostcode}
@@ -1549,7 +1550,7 @@ export default function JobDetailScreen() {
                 autoCapitalize="characters"
                 editable={!savingJob}
               />
-              <Text style={styles.modalHint}>Use only the outward code, such as DN11, S80, or LS1. Exact addresses stay out of the public listing.</Text>
+              <Text style={styles.modalHint}>Use the first part of the postcode, such as DN11. Keep your address out of the public listing.</Text>
 
               <View style={styles.modalActions}>
                 <Pressable

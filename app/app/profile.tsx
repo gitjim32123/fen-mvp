@@ -1,3 +1,4 @@
+import { normalizePostcodeDistrict } from "../../lib/postcodeDistricts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -70,7 +71,7 @@ export default function ProfileScreen() {
         setProfile(data);
         if (data) {
           setEditDisplayName(data.display_name || "");
-          setEditPostcode(data.postcode || "");
+          setEditPostcode(normalizePostcodeDistrict(data.postcode));
           setEditBio(data.bio || "");
           setEditTransport(data.transport_mode || "unspecified");
         }
@@ -110,7 +111,7 @@ export default function ProfileScreen() {
   function startEditing() {
     if (profile) {
       setEditDisplayName(profile.display_name || "");
-      setEditPostcode(profile.postcode || "");
+      setEditPostcode(normalizePostcodeDistrict(profile.postcode));
       setEditBio(profile.bio || "");
       setEditTransport(profile.transport_mode || "unspecified");
     }
@@ -129,11 +130,16 @@ export default function ProfileScreen() {
       Alert.alert("Name required", "Enter a display name.");
       return;
     }
+    const area = normalizePostcodeDistrict(editPostcode);
+    if (editPostcode.trim() && !area) {
+      setActionMessage({ type: "error", text: "Use your postcode area, such as DN11, or leave it blank." });
+      return;
+    }
     try {
       setSaving(true);
       await updateProfile({
         display_name: editDisplayName.trim(),
-        postcode: editPostcode.trim().toUpperCase(),
+        postcode: area,
         bio: editBio.trim() || null,
         transport_mode: editTransport,
       });
@@ -165,7 +171,7 @@ export default function ProfileScreen() {
   const completenessPercent = Math.round((completeness / 4) * 100);
   const displayName = profile?.display_name || "No name set";
   const emailText = profile?.email || "Email not available";
-  const postcodeText = profile?.postcode || "Postcode not set";
+  const postcodeText = normalizePostcodeDistrict(profile?.postcode) || "Postcode not set";
   const bioText = profile?.bio || "Add a short FEN bio so people know what help you offer or need.";
   const completionItems = [
     { label: "Display name", done: !!profile?.display_name },
@@ -194,7 +200,7 @@ export default function ProfileScreen() {
       <BrandedScene variant="profile" />
       <Text style={styles.title}>Profile</Text>
       <Text style={styles.subtitle}>Keep your details simple and easy to update.</Text>
-      <FeedbackNotice type="info" text="Your postcode and transport help FEN show local context and travel estimates." />
+      <FeedbackNotice type="info" text="Use only your postcode area. It helps estimate travel to nearby jobs." />
 
       {actionMessage ? (
         <FeedbackNotice type={actionMessage.type} text={actionMessage.text} />
@@ -208,6 +214,7 @@ export default function ProfileScreen() {
         <View style={styles.themeToggleRow}>
           <Text style={styles.themeToggleLabel}>Dark mode</Text>
           <Switch
+            accessibilityLabel="Dark mode"
             value={darkModeEnabled}
             onValueChange={(enabled: boolean) => {
               void setThemeMode(enabled ? "dark" : "light");
@@ -236,7 +243,8 @@ export default function ProfileScreen() {
               style={styles.fieldInput}
               value={editPostcode}
               onChangeText={(v: string) => setEditPostcode(v.toUpperCase())}
-              placeholder="e.g. SW1A 1AA"
+              accessibilityLabel="Postcode area (optional)"
+              placeholder="e.g. SW1A"
               placeholderTextColor={theme.colors.placeholder}
               autoCapitalize="characters"
               editable={!saving}
@@ -308,7 +316,7 @@ export default function ProfileScreen() {
           <View style={styles.metricsRow}>
             <InfoMetric label="Complete" value={`${completenessPercent}%`} />
             <InfoMetric label="Completed" value={String(profile?.completed_jobs_count ?? 0)} />
-            <InfoMetric label="Plan" value={profile?.plan_tier === "worker_plus" ? "Plus" : "Free"} />
+            <InfoMetric label="FEN" value="Free" />
           </View>
 
           <View style={styles.completionCard}>
@@ -333,9 +341,10 @@ export default function ProfileScreen() {
           <View style={styles.card}>
             <InfoRow label="Display name" value={profile?.display_name || "—"} />
             <InfoRow label="Email" value={emailText} />
-            <InfoRow label="Postcode" value={profile?.postcode || "—"} />
+            <InfoRow label="Postcode" value={normalizePostcodeDistrict(profile?.postcode) || "—"} />
             <InfoRow label="Transport" value={transportLabel} />
-            <InfoRow label="Plan" value={profile?.plan_tier === "worker_plus" ? "Worker Plus" : "Free"} />
+            <InfoRow label="Membership fee" value="None" />
+            <InfoRow label="Applications" value="3 per 24 hours" />
             <InfoRow label="Completed jobs" value={String(profile?.completed_jobs_count ?? 0)} />
           </View>
 
@@ -346,7 +355,7 @@ export default function ProfileScreen() {
       )}
 
       <TrustBanner title="About FEN">
-        FEN connects local people. It does not employ helpers, supervise work, guarantee outcomes, or process payments in MVP.
+        FEN connects local people. Work and payment are arranged directly; FEN does not supervise the work, guarantee outcomes, or process payments. Your legal rights still apply.
       </TrustBanner>
 
       <View style={styles.legalRow}>
