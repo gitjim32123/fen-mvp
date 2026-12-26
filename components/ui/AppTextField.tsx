@@ -16,6 +16,8 @@ export default function AppTextField({ label, hint, style, ...props }: Props) {
     <View style={styles.wrap}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <TextInput
+        accessibilityLabel={label}
+        accessibilityHint={hint}
         placeholderTextColor={theme.colors.placeholder}
         style={[styles.input, props.multiline && styles.multiline, style]}
         {...props}

@@ -73,7 +73,7 @@ export default function RecommendedOptionCard({ job }: RecommendedOptionCardProp
       try {
         const taskDurationMinutes = getJobMatchingTaskDurationMinutes();
         if (!taskDurationMinutes) {
-          setState({ status: "unavailable", reason: "Recommendation unavailable until task duration is configured." });
+          setState({ status: "unavailable", reason: "We need an estimate of how long the job takes." });
           return;
         }
 
@@ -178,7 +178,7 @@ export default function RecommendedOptionCard({ job }: RecommendedOptionCardProp
               </View>
             </View>
             <Text style={styles.modeText}>{modeLabel(readyState.match.best_mode)}</Text>
-            <Text style={styles.timingText}>{readyState.timing.label}</Text>
+            <Text style={styles.timingText}>{readyState.timing.label} Estimates include travel there only. Allow for your return trip.</Text>
           </View>
           <View style={styles.metricGrid}>
             <Metric label="Best mode" value={modeLabel(readyState.match.best_mode)} styles={styles} />
@@ -234,7 +234,7 @@ function Notice({
 }
 
 function matchStatusLabel(status: JobMatchResult["status"]) {
-  if (status === "available") return "Verified";
+  if (status === "available") return "Estimated";
   if (status === "partial") return "Partial";
   return "Unavailable";
 }

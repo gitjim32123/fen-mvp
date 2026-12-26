@@ -80,7 +80,7 @@ export default function JobCard({ title, budget, urgency, status = "Open", categ
         <Text style={styles.travelText}>{travelTime}</Text>
       </View>
 
-      <Pressable style={styles.button} onPress={onPress}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`View job, ${title}`} style={styles.button} onPress={onPress}>
         <Text style={styles.buttonText}>View job</Text>
       </Pressable>
     </Pressable>

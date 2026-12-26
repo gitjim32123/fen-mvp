@@ -195,4 +195,23 @@ for (const supplied of [undefined, false, true]) {
   assert.equal(inserted.tools_supplied, supplied ?? false);
 }
 
+{
+  const calls = [];
+  const job = { accepted_worker_id: "worker", status: "held" };
+  const api = loadJobs({
+    auth: { getUser: async () => ({ data: { user: { id: "worker" } } }) },
+    from: () => jobQuery(job, null, calls),
+    rpc: async (name, args) => {
+      calls.push(["rpc", name, args.p_job_id]);
+      return { data: "reopened", error: null };
+    },
+  });
+  await assert.rejects(api.withdrawFromJob("sample", "other"), /selected worker/);
+  await api.withdrawFromJob("sample", "worker");
+  assert.deepEqual(calls.filter(([op]) => op === "rpc"), [["rpc", "withdraw_worker_from_job", "sample"]]);
+  assert.equal(calls.filter(([op]) => op === "maybeSingle").length, 1);
+  job.status = "completed";
+  await assert.rejects(api.withdrawFromJob("sample", "worker"), /current state/);
+}
+
 console.log("Job lifecycle client tests passed.");

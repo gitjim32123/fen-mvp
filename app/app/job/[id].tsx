@@ -1,3 +1,7 @@
+import { startFocusedRefresh } from "../../../lib/focusedRefresh";
+import { budgetHint, parseBudget } from "../../../lib/budget";
+import { hasPrivateDetails, privacyHint } from "../../../lib/jobDraft";
+import { checkJobSafety, scoreBusinessAdRisk } from "../../../lib/moderation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -208,7 +212,6 @@ export default function JobDetailScreen() {
   const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
   const jobLoadRequestIdRef = useRef(0);
   const photoLoadRequestIdRef = useRef(0);
-  const jobPollInFlightRef = useRef<Promise<void> | null>(null);
   const mountedRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -303,11 +306,7 @@ export default function JobDetailScreen() {
 
       setJob(data);
       setStartTime(data.agreed_start_at || data.preferred_start_at || "");
-      setEditTitle(data.title || "");
-      setEditDescription(data.description || "");
-      setEditBudget(String(data.budget_gbp ?? ""));
-      setEditCategory(data.category || "");
-      setEditPostcode(normalizePostcodeDistrict((data as any).postcode_district) || normalizePostcodeDistrict(data.postcode) || "");
+      // openEditJob owns the draft. Polling must not overwrite unsaved edits.
 
       const { data: { user } } = await supabase.auth.getUser();
       if (!isCurrentRequest()) return;
@@ -397,13 +396,6 @@ export default function JobDetailScreen() {
   }, [jobId, resetFeedback]);
 
   useEffect(() => {
-    loadJobState(true, true);
-    return () => {
-      jobLoadRequestIdRef.current++;
-    };
-  }, [loadJobState]);
-
-  useEffect(() => {
     const requestId = ++photoLoadRequestIdRef.current;
     setJobPhotos([]);
     setSelectedPhotoUrl(null);
@@ -424,27 +416,13 @@ export default function JobDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadJobState(false, true);
+      const stop = startFocusedRefresh(initial => loadJobState(initial, initial), 6000);
       return () => {
+        stop();
         jobLoadRequestIdRef.current++;
       };
     }, [loadJobState])
   );
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (jobPollInFlightRef.current) return;
-      const poll = loadJobState(false, false);
-      jobPollInFlightRef.current = poll;
-      void poll.finally(() => {
-        if (jobPollInFlightRef.current === poll) jobPollInFlightRef.current = null;
-      });
-    }, 6000);
-    return () => {
-      jobLoadRequestIdRef.current++;
-      clearInterval(timer);
-    };
-  }, [loadJobState]);
 
   const areaText = formatPostcodeAreaLabel((job as any)?.postcode_district, job?.postcode);
   const activeApplications = applications.filter((application) => application.status === "applied");
@@ -714,13 +692,23 @@ export default function JobDetailScreen() {
       setActionMessage({ type: "error", text: "This job cannot be edited from its current state." });
       return;
     }
-    const parsedBudget = Number(editBudget);
+    const parsedBudget = parseBudget(editBudget);
     if (!editTitle.trim() || !editDescription.trim() || !editBudget.trim()) {
       Alert.alert("Missing details", "Title, description, and budget are required.");
       return;
     }
-    if (!Number.isFinite(parsedBudget) || parsedBudget <= 0) {
-      Alert.alert("Invalid budget", "Enter a valid budget in GBP.");
+    if (hasPrivateDetails(editTitle) || hasPrivateDetails(editDescription) || hasPrivateDetails(editCategory)) {
+      Alert.alert("Check your public details", privacyHint);
+      return;
+    }
+    const changes = { title: editTitle, description: editDescription };
+    const safety = checkJobSafety(changes);
+    if (safety.action !== "allow" || scoreBusinessAdRisk(changes).action === "block") {
+      Alert.alert("Check your job", safety.reason || "Describe a one-off local job without business advertising.");
+      return;
+    }
+    if (parsedBudget === null) {
+      Alert.alert("Invalid budget", budgetHint);
       return;
     }
     if (!isValidPostcodeDistrict(editPostcode)) {
@@ -1125,7 +1113,7 @@ export default function JobDetailScreen() {
           <Text style={styles.noticeText}>
             FEN connects people — it does not provide, guarantee, or supervise the work. You
             are responsible for your own safety and any arrangements you make. FEN does not
-            process payments in MVP; any money is agreed directly between users. FEN is not
+            process payments. Agree payment directly with each other. FEN is not
             liable for disputes, losses, or cancellations between users.
           </Text>
         </View>
@@ -1507,6 +1495,7 @@ export default function JobDetailScreen() {
               <Text style={styles.modalTitle}>Edit job</Text>
               <TextInput
                 style={styles.modalInputSingle}
+                accessibilityLabel="Job title"
                 placeholder="Title"
                 placeholderTextColor={theme.colors.placeholder}
                 value={editTitle}
@@ -1515,6 +1504,7 @@ export default function JobDetailScreen() {
               />
               <TextInput
                 style={styles.modalInput}
+                accessibilityLabel="Job description"
                 placeholder="Description"
                 placeholderTextColor={theme.colors.placeholder}
                 value={editDescription}
@@ -1525,15 +1515,16 @@ export default function JobDetailScreen() {
               />
               <TextInput
                 style={styles.modalInputSingle}
-                placeholder="Budget in GBP"
+                accessibilityLabel="Budget in GBP" placeholder="Budget in GBP"
                 placeholderTextColor={theme.colors.placeholder}
                 value={editBudget}
                 onChangeText={setEditBudget}
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 editable={!savingJob}
               />
               <TextInput
                 style={styles.modalInputSingle}
+                accessibilityLabel="Job category"
                 placeholder="Category"
                 placeholderTextColor={theme.colors.placeholder}
                 value={editCategory}
@@ -1542,6 +1533,7 @@ export default function JobDetailScreen() {
               />
               <TextInput
                 style={styles.modalInputSingle}
+                accessibilityLabel="Job postcode area"
                 placeholder="Where is the job? First part only"
                 placeholderTextColor={theme.colors.placeholder}
                 value={editPostcode}
@@ -1549,7 +1541,7 @@ export default function JobDetailScreen() {
                 autoCapitalize="characters"
                 editable={!savingJob}
               />
-              <Text style={styles.modalHint}>Use only the outward code, such as DN11, S80, or LS1. Exact addresses stay out of the public listing.</Text>
+              <Text style={styles.modalHint}>Use the first part of the postcode, such as DN11. Keep your address out of the public listing.</Text>
 
               <View style={styles.modalActions}>
                 <Pressable

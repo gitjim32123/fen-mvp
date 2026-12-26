@@ -115,8 +115,15 @@ export async function fetchJobProfitability(input: ProfitabilityRequestInput): P
   }
 
   const body = await response.json();
-  if (!body || typeof body.status !== "string") {
-    throw new Error("Profitability response did not include an analysis status.");
+  if (!body || !["available", "partial", "unavailable"].includes(body.status)
+    || body.job_price_pence !== input.jobPricePence
+    || body.task_duration_seconds !== input.taskDurationMinutes * 60
+    || (body.status === "available" && (
+      !Number.isFinite(body.travel_cost_pence) || body.travel_cost_pence < 0 ||
+      !Number.isFinite(body.net_earnings_pence) ||
+      Math.abs(body.job_price_pence - body.travel_cost_pence - body.net_earnings_pence) > 0.01
+    ))) {
+    throw new Error("We couldn't check these earnings. Please try again.");
   }
   return body as ProfitabilityAnalysis;
 }
@@ -132,13 +139,14 @@ export function formatHourlyRate(value?: number | null) {
 }
 
 export function formatSecondsAsMinutes(value?: number | null) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "Unavailable";
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "Unavailable";
+  if (value === 0) return "0 min";
   return `${Math.max(1, Math.round(value / 60))} min`;
 }
 
 export function profitabilityStatusLabel(analysis?: ProfitabilityAnalysis | null) {
   if (!analysis) return "Unavailable";
-  if (analysis.status === "available" && analysis.confidence === "HIGH") return "Verified";
+  if (analysis.status === "available" && analysis.confidence === "HIGH") return "High confidence";
   if (analysis.status === "available") return "Available";
   if (analysis.status === "partial") return "Partial";
   return "Unavailable";

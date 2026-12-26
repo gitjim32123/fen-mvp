@@ -19,7 +19,7 @@ export function LegalScreen({ page }: { page: Page }) {
       <Pressable onPress={() => router.back()}>
         <Text style={styles.back}>Back</Text>
       </Pressable>
-      <PageHeader title={page.title} subtitle="Plain-language MVP guidance, not solicitor-level legal advice." />
+      <PageHeader title={page.title} subtitle="A short guide to FEN. This is general information, not legal advice." />
       <Card>
         {page.sections.map((section) => (
           <View key={section} style={styles.row}>

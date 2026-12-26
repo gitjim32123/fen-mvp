@@ -4,6 +4,12 @@ const FULL_POSTCODE = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/gi;
 const DISTRICT = /\b[A-Z]{1,2}\d[A-Z\d]?\b/g;
 const DISTRICT_WITH_CONTEXT = /\b(?:in|near|at|around|from|to|postcode(?: area)?(?: is)?)\s+([a-z]{1,2}\d[a-z\d]?)\b/gi;
 const PRIVATE_DETAILS = /\b(?:flat|apartment|unit|door|room)\s+(?:no\.?\s*)?\d+\b|\b\d{1,5}[a-z]?\s+(?:[a-z][a-z'-]*\s+){1,4}(?:road|street|lane|avenue|drive|close|way|court|place|crescent|grove|terrace|row)\b|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:\+44\s?\(?0?\)?|0)(?:[\s().-]*\d){9,10}\b/i;
+export function hasPrivateDetails(text: string) {
+  return PRIVATE_DETAILS.test(text) || new RegExp(FULL_POSTCODE.source, "i").test(text);
+}
+
+export const privacyHint = "Remove phone numbers, email addresses, street addresses and full postcodes. Use just the postcode area, such as DN11.";
+
 const NUMBER_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
   ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
@@ -13,8 +19,8 @@ const NUMBER_WORDS: Record<string, number> = {
 
 const CATEGORY_RULES: [JobCategory, RegExp][] = [
   ["Dog Walking", /\b(?:walk\b.{0,28}\b(?:dog|puppy)|(?:dog|puppy) walk(?:ing)?)\b/i],
-  ["Shopping & Errands", /\b(?:bins?|shopping|groceries|keep an eye out for|look out for)\b/i],
-  ["Garden & Outdoor", /\b(?:gardening|mow|lawn|weeding|hedge)\b/i],
+  ["Shopping & Errands", /\b(?:bins?|shopping|groceries|pop to the shops?|pick up (?:some |my )?milk|keep an eye out for|look out for)\b/i],
+  ["Garden & Outdoor", /\b(?:gardening|mow|cut (?:my |the )?grass|lawn|weeding|hedge)\b/i],
   ["Moving / lifting", /\b(?:move|lift|carry)\b.{0,45}\b(?:sofa|bed|fridge|wardrobe|boxes|furniture)\b/i],
   ["Delivery / collection", /\b(?:deliver|delivery|collect|pick up|drop off)\b/i],
   ["Cleaning", /\b(?:clean|cleaning|hoover|vacuum)\b/i],
@@ -31,6 +37,9 @@ export function inferJobBudget(text: string) {
   const matches = [...text.matchAll(currency)];
   const plain = new RegExp(`\\b(?:i(?:\\s+(?:can|will)|['\\u2019]ll)\\s+pay(?:\\s+you)?|(?:my\\s+)?budget(?:\\s+is|\\s*[:=])|can\\s+pay(?:\\s+you)?)\\s+(${valuePattern})\\b(?!\\d|[.,]\\d)`, "gi");
   const candidates = matches.map(([match, prefix, suffix], index) => ({ match, amount: prefix || suffix, start: matches[index].index ?? 0 }));
+  for (const found of text.matchAll(/\ba\s+(?:fiver|tenner)\b/gi)) {
+    candidates.push({ match: found[0], amount: /tenner/i.test(found[0]) ? "10" : "5", start: found.index ?? 0 });
+  }
   for (const found of text.matchAll(plain)) {
     const [phrase, raw] = found;
     const start = (found.index ?? 0) + phrase.length - raw.length;
@@ -42,20 +51,29 @@ export function inferJobBudget(text: string) {
   const { match, amount: rawAmount, start } = candidates[0];
   const before = text.slice(0, start);
   const after = text.slice(start + match.length);
+  // A recurring offer may be a rate, not the total for the job.
+  const repeat = /\b(?:daily|weekly|fortnightly|monthly|hourly|every\s+(?:(?:other|\d+|two|three|four)\s+)?(?:days?|weeks?|fortnights?|months?|hours?|mornings?|evenings?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?))\b/i;
+  if (/^\s*(?:(?:per|an?|each)\s+|\/\s*)(?:h|hrs?|hours?|days?|weeks?|months?|fortnights?|miles?|visits?|times?|trips?|jobs?|walks?)\b/i.test(after)) return "";
+  // A second amount in pence or a spoken fraction changes the price.
+  if (/^\s*(?:and\s+)?(?:\d+\s*(?:p\b|pence\b)|(?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a half)\b|point\b)/i.test(after)) return "";
+  const explicitTotal = /^\s*(?:in\s+)?total\b/i.test(after)
+    || /\btotal\s+budget\s*(?:is|[:=])?\s*$/i.test(before);
+  if (repeat.test(text) && !explicitTotal) return "";
+  if (/\b(?:fiver|tenner)\b/i.test(match) && !/^\s*[.!?]?\s*$/.test(after)) return "";
   if (/[+\-\d.]\s*$/.test(before) || /\b(?:about|around|roughly|maybe|between|under|over|up to|at least|at most|not|instead of|\d\s+(?:to|or|and))\s*$/i.test(before)) return "";
   if (!/\b(?:offer(?:ing)?|budget|pay|for|paying)(?:\s*(?:is|of|you|someone|:|=))*\s*$/i.test(before)) return "";
   if (/\b(?:no|not|cannot|can't|won't|don't|cant|wont|dont)\b[^.!?;]*$/i.test(before)) return "";
-  if (/^\s*(?:[-\u2013\u2014]|[.,]\d|(?:per|an?|each)\s+(?:hour|day|mile|visit|week)|(?:each|minutes?|hours?|days?|miles?|euros?|dollars?)\b|\/\s*(?:h|hr|hour|day|mile)\b)/i.test(after)) return "";
+  if (/^\s*(?:[-\u2013\u2014]|[.,]\d|(?:each|minutes?|hours?|days?|miles?|euros?|dollars?)\b)/i.test(after)) return "";
   if (new RegExp(`^\\s*(?:to|or|and|actually)\\s+(?:\\u00a3\\s*)?(?:${valuePattern})\\b`, "i").test(after)) return "";
   const raw = rawAmount.toLowerCase().replace(/-/g, " ");
   const compound = raw.match(/^(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety) (\w+)$/);
   const value = compound ? NUMBER_WORDS[compound[1]] + NUMBER_WORDS[compound[2]] : (NUMBER_WORDS[raw] ?? Number(raw));
-  // Avoid turning a below-minimum spoken offer into a much larger one.
-  return Number.isFinite(value) && value >= 2.5 && value <= Number.MAX_SAFE_INTEGER ? String(value) : "";
+  // Leave very small spoken amounts for manual confirmation.
+  return Number.isFinite(value) && value >= 2.5 && value <= 99999999.99 ? String(value) : "";
 }
 
 function getPreferredTime(text: string, now: Date) {
-  const matches = [...text.matchAll(/\b(today|tomorrow)\s+at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi)];
+  const matches = [...text.matchAll(/\b(today|tomorrow)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi)];
   if (matches.length !== 1) return "";
   const [match, day, hours, minutes = "0", period] = matches[0];
   const start = matches[0].index ?? 0;
@@ -81,7 +99,7 @@ export function buildJobDraft(input: string, now = new Date()) {
   const task = firstSentence
     .replace(/^(?:hi[, ]+)?(?:(?:can|could|would) (?:somebody|someone|anyone|you)|i\s+(?:need|want)(?:\s+(?:somebody|someone)\s+to)?|i(?:'|\u2019)d like(?:\s+(?:somebody|someone)\s+to)?|looking for someone to)\s+/i, "")
     .replace(/^please\s+/i, "")
-    .split(/[,;]?\s+\b(?:today|tomorrow|tonight|this (?:morning|afternoon|evening|weekend)|i can pay|i will pay|i['\u2019]ll pay|(?:in|near|at) [A-Z]{1,2}\d[A-Z\d]?\b)|\s+for\s+\u00a3/i)[0]
+    .split(/[,;]?\s+\b(?:today|tomorrow|tonight|this (?:morning|afternoon|evening|weekend)|i can pay|i will pay|i['\u2019]ll pay|(?:in|near|at) [A-Z]{1,2}\d[A-Z\d]?\b)|\s+for\s+(?:\u00a3|a (?:fiver|tenner)\b)/i)[0]
     .trim();
   if (!/\p{L}/u.test(task) || task.length < 4) return { status: "empty" } as const;
 

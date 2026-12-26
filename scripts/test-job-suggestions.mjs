@@ -127,6 +127,38 @@ assert.equal(inferJobBudget("I\u2019ll pay you 20 to take the bins down."), "20"
 assert.equal(inferJobBudget("I can pay twenty."), "20");
 assert.equal(inferJobBudget("My budget is 12.50."), "12.5");
 assert.equal(inferJobBudget("I can pay 20 pounds."), "20");
+const smallJob = "Take my bin out for a fiver";
+assert.equal(buildJobDraft(smallJob).budget, "5");
+assert.equal(buildJobDraft(smallJob).description, smallJob);
+assert.equal(inferJobBudget("I'll pay you a FIVER."), "5");
+assert.equal(inferJobBudget("Take bins out every day for a week. My budget is \u00a335 total."), "35");
+assert.equal(inferJobBudget("Take my bin out every other day for \u00a335 total"), "35");
+assert.equal(inferJobBudget("Take my bin out every other day. My total budget is \u00a335."), "35");
+assert.equal(inferJobBudget("Take my bin out for \u00a35"), "5");
+for (const amount of ["\u00a35", "five pounds", "a fiver"]) {
+  assert.equal(buildJobDraft("Take my bin out every other day for " + amount).budget, "", amount);
+  assert.equal(buildJobDraft("Take my bin out for " + amount + " every other day").budget, "", amount);
+}
+for (const description of [
+  smallJob + " every other day",
+  smallJob + " per visit",
+  "Walk my dog for GBP5 weekly",
+  "I can pay GBP10 per month",
+  "I can pay GBP10/visit",
+  "Every Monday take bins out for GBP5",
+  "I can pay GBP5 to walk the dog every two days",
+  "I can pay GBP5, every Friday",
+  "I can pay GBP10 fortnightly",
+  "I can pay GBP5 a time",
+  "Take my bin out for \u00a35 every other day",
+  "Take my bin out for \u00a35 per visit",
+  "Take my bin out every other day for a fiver",
+  "I won't pay a fiver",
+  "I can pay a fiver or \u00a310",
+  "My shopping cost a fiver",
+]) {
+  assert.equal(inferJobBudget(description), "", description);
+}
 for (const description of ["Walk my dog for 20 minutes", "I'll pay you 20 or 25", "I'll pay you 20 to thirty", "I'll pay you 20/hr", "I won't pay you 20", "I'll pay you 20 dollars", "I'll pay you 12.555", "I'll pay you 20. I can pay \u00a325 instead."]) {
   assert.equal(inferJobBudget(description), "", description);
 }

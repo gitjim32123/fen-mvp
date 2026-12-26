@@ -193,7 +193,7 @@ export async function reopenJob(id: string): Promise<Job> {
   return reopened as Job;
 }
 
-export async function leaveAcceptedJob(id: string, workerId: string) {
+export async function withdrawFromJob(id: string, workerId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user || user.id !== workerId) throw new Error("Not signed in as the selected worker.");
 
@@ -216,7 +216,10 @@ export async function leaveAcceptedJob(id: string, workerId: string) {
   if (result !== "reopened") {
     throw new Error("The job was not reopened after leaving. This may be a database/RLS issue.");
   }
+}
 
+export async function leaveAcceptedJob(id: string, workerId: string) {
+  await withdrawFromJob(id, workerId);
   const { data, error: reloadError } = await supabase
     .from("jobs")
     .select(JOB_DETAIL_FIELDS)

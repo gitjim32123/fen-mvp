@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { cancelJob, clearOldPostedJobs, completeJob, getMyPostedJobs, leaveAcceptedJob, removeJob } from "../../lib/jobs";
+import { cancelJob, clearOldPostedJobs, completeJob, getMyPostedJobs, withdrawFromJob, removeJob } from "../../lib/jobs";
 import { getApplicationCountsForJobs, getMyApplications, withdrawApplication } from "../../lib/applications";
 import { createOrOpenConversation } from "../../lib/messaging";
 import { supabase } from "../../lib/supabase";
@@ -12,6 +12,9 @@ import { confirmAction } from "../../lib/confirmAction";
 import { useTheme } from "../../components/ui/ThemeProvider";
 import type { Theme } from "../../components/ui/theme";
 import { BrandedScene } from "../../components/ui/BrandedBackground";
+
+type SelectedJobAction = { kind: "complete" | "leave"; jobId: string; jobTitle: string };
+type ActionMessage = { type: "success" | "error"; text: string };
 
 function toStatusLabel(status: Job["status"] | Application["status"]) {
   switch (status) {
@@ -128,7 +131,7 @@ function JobRow({
         </Pressable>
       ) : null}
       {onComplete ? (
-        <Pressable style={styles.actionButton} onPress={onComplete} disabled={busy}>
+        <Pressable accessibilityRole="button" style={styles.actionButton} onPress={onComplete} disabled={busy}>
           <Text style={styles.actionButtonText}>{busy ? "Processing..." : "Complete job"}</Text>
         </Pressable>
       ) : null}
@@ -148,7 +151,7 @@ function JobRow({
         </Pressable>
       ) : null}
       {onLeave ? (
-        <Pressable style={styles.cancelButton} onPress={onLeave} disabled={busy}>
+        <Pressable accessibilityRole="button" style={styles.cancelButton} onPress={onLeave} disabled={busy}>
           <Text style={styles.cancelButtonText}>{busy ? "Processing..." : "Leave job"}</Text>
         </Pressable>
       ) : null}
@@ -168,7 +171,11 @@ export default function MyJobsScreen() {
   const [clearingOld, setClearingOld] = useState(false);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [actionMessage, setActionMessage] = useState<ActionMessage | null>(null);
+  const [selectedAction, setSelectedAction] = useState<SelectedJobAction | null>(null);
+  const [selectedActionResult, setSelectedActionResult] = useState<ActionMessage | null>(null);
+  const [selectedActionRunning, setSelectedActionRunning] = useState(false);
+  const selectedActionLock = useRef(false);
 
   const activePostedJobs = postedJobs.filter((job) => !["completed", "cancelled"].includes(job.status));
   const appliedActiveJobs = appliedJobs.filter((app) => {
@@ -177,7 +184,7 @@ export default function MyJobsScreen() {
   });
   const selectedActiveJobs = appliedJobs.filter((app) => {
     const job = (app as any).job;
-    return job?.accepted_worker_id === currentUserId && !["completed", "cancelled"].includes(job?.status);
+    return !!currentUserId && job?.accepted_worker_id === currentUserId && ["held", "confirm_pending", "in_progress"].includes(job?.status);
   });
   const oldPostedJobs = postedJobs.filter((job) => ["completed", "cancelled"].includes(job.status));
   const oldAppliedJobs = appliedJobs.filter((app) => {
@@ -214,10 +221,12 @@ export default function MyJobsScreen() {
     const isCurrentRequest = () => mountedRef.current && jobsRequestIdRef.current === requestId;
     try {
       if (showSpinner) setLoading(true);
-      setErrorText(null);
-      const { data: { user } } = await supabase.auth.getUser();
+
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error && error.name !== "AuthSessionMissingError") throw error;
       if (!isCurrentRequest()) return;
       if (!user) {
+        setErrorText(null);
         setCurrentUserId(null);
         setPostedJobs([]);
         setAppliedJobs([]);
@@ -232,26 +241,22 @@ export default function MyJobsScreen() {
       if (!isCurrentRequest()) return;
       const counts = await getApplicationCountsForJobs(posted.map((job) => job.id)).catch(() => ({}));
       if (!isCurrentRequest()) return;
+      setErrorText(null);
       setPostedJobs(posted);
       setAppliedJobs(applied);
       setApplicationCounts(counts);
-    } catch (err: any) {
+    } catch {
       if (!isCurrentRequest()) return;
-      setErrorText(err?.message || "Could not load your jobs.");
+      setErrorText("We couldn't load your jobs. Check your connection and try again.");
     } finally {
       if (isCurrentRequest()) setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    loadJobs();
-    return () => { jobsRequestIdRef.current++; };
-  }, [loadJobs]);
-
   useFocusEffect(
     useCallback(() => {
       setActionMessage(null);
-      loadJobs(false);
+      loadJobs();
       return () => { jobsRequestIdRef.current++; };
     }, [loadJobs])
   );
@@ -370,35 +375,11 @@ export default function MyJobsScreen() {
     });
   }
 
-  function handleLeaveSelectedJob(app: Application) {
-    if (!currentUserId) {
-      setActionMessage({ type: "error", text: "You need to be signed in to leave this job." });
-      return;
-    }
-    confirmAction({
-      title: "Leave this job?",
-      message: "Leaving before completion returns the job to open.",
-      confirmText: "Leave",
-      cancelText: "Stay",
-      destructive: true,
-      onConfirm: async () => {
-        try {
-          setBusyJobId(app.job_id);
-          await leaveAcceptedJob(app.job_id, currentUserId);
-          await loadJobs(false);
-          if (!mountedRef.current) return;
-          setActionMessage({ type: "success", text: "You left the job and it has been reopened." });
-          Alert.alert("Left job", "The job has been reopened.");
-        } catch (err: any) {
-          if (!mountedRef.current) return;
-          const message = err?.message || "Something went wrong.";
-          setActionMessage({ type: "error", text: message });
-          Alert.alert("Could not leave", message);
-        } finally {
-          if (mountedRef.current) setBusyJobId(null);
-        }
-      },
-    });
+  function openSelectedAction(kind: SelectedJobAction["kind"], job: Job) {
+    if (selectedActionLock.current) return;
+    setActionMessage(null);
+    setSelectedActionResult(null);
+    setSelectedAction({ kind, jobId: job.id, jobTitle: job.title });
   }
 
   async function handleOpenChat(app: Application) {
@@ -443,33 +424,54 @@ export default function MyJobsScreen() {
   }
 
   function handleCompleteActiveJob(job: Job) {
-    confirmAction({
-      title: "Complete this job?",
-      message: "This marks the job completed and moves it out of active jobs.",
-      confirmText: "Complete",
-      cancelText: "Keep active",
-      onConfirm: async () => {
-        try {
-          setBusyJobId(job.id);
-          await completeJob(job.id);
-          await loadJobs(false);
-          if (!mountedRef.current) return;
-          setActionMessage({ type: "success", text: "Job completed." });
-          Alert.alert("Job completed", "This job has moved to completed/cancelled history.");
-        } catch (err: any) {
-          if (!mountedRef.current) return;
-          const message = err?.message || "Could not complete this job.";
-          setActionMessage({ type: "error", text: message });
-          Alert.alert("Could not complete job", message);
-        } finally {
-          if (mountedRef.current) setBusyJobId(null);
-        }
-      },
-    });
+    openSelectedAction("complete", job);
+  }
+
+  function closeSelectedAction() {
+    if (selectedActionLock.current) return;
+    setSelectedAction(null);
+    setSelectedActionResult(null);
+  }
+
+  async function confirmSelectedAction() {
+    if (!selectedAction || selectedActionResult || selectedActionLock.current) return;
+    const { kind, jobId } = selectedAction;
+    selectedActionLock.current = true;
+    setSelectedActionRunning(true);
+    setBusyJobId(jobId);
+    let result: ActionMessage;
+    try {
+      if (!currentUserId) throw new Error("Sign in to manage this job.");
+      if (kind === "complete") await completeJob(jobId);
+      else await withdrawFromJob(jobId, currentUserId);
+      result = { type: "success", text: kind === "complete" ? "Job completed. It has moved to your job history." : "You left the job. It is open for applications again." };
+    } catch (err: any) {
+      result = { type: "error", text: err?.message || (kind === "complete" ? "Could not complete this job." : "Could not leave this job.") };
+    }
+    if (mountedRef.current) {
+      setSelectedActionResult(result);
+      if (result.type === "success") void loadJobs(false);
+      setSelectedActionRunning(false);
+      setBusyJobId(null);
+    }
+    selectedActionLock.current = false;
   }
 
   if (loading) {
     return <LoadingState text="Loading jobs..." fullScreen />;
+  }
+
+  if (errorText) {
+    return (
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <BrandedScene variant="community" />
+        <Text style={styles.title}>My Jobs</Text>
+        <FeedbackNotice type="error" text={errorText} />
+        <Pressable accessibilityRole="button" style={styles.clearButton} onPress={() => loadJobs()}>
+          <Text style={styles.clearButtonText}>Try again</Text>
+        </Pressable>
+      </ScrollView>
+    );
   }
 
   if (!currentUserId) {
@@ -484,15 +486,51 @@ export default function MyJobsScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <BrandedScene variant="community" />
       <Text style={styles.title}>My Jobs</Text>
+      {selectedAction ? (
+        <Modal transparent visible animationType="fade" onRequestClose={closeSelectedAction}>
+          <View style={styles.confirmOverlay}>
+            <View style={styles.confirmPanel} accessibilityViewIsModal>
+              <Text accessibilityRole="header" style={styles.confirmTitle}>
+                {selectedAction.kind === "complete" ? "Complete this job?" : "Leave this job?"}
+              </Text>
+              <Text style={styles.detailLine}>{selectedAction.jobTitle}</Text>
+              {selectedActionResult ? (
+                <View accessibilityLiveRegion="polite">
+                  <FeedbackNotice type={selectedActionResult.type} text={selectedActionResult.text} />
+                </View>
+              ) : (
+                <Text style={styles.detailLine}>
+                  {selectedAction.kind === "complete" ? "This marks the job completed and moves it to your history." : "This withdraws you and reopens the job for applications."}
+                </Text>
+              )}
+              {selectedActionRunning ? (
+                <View style={styles.confirmProgress} accessibilityLiveRegion="polite">
+                  <ActivityIndicator size="small" color={theme.colors.accent} />
+                  <Text style={styles.detailLine}>Updating job...</Text>
+                </View>
+              ) : (
+                <View style={styles.confirmActions}>
+                  <Pressable accessibilityRole="button" style={styles.removeButton} onPress={closeSelectedAction}>
+                    <Text style={styles.removeButtonText}>{selectedActionResult ? "Done" : "Go back"}</Text>
+                  </Pressable>
+                  {!selectedActionResult ? (
+                    <Pressable accessibilityRole="button" style={selectedAction.kind === "complete" ? styles.actionButton : styles.cancelButton} onPress={confirmSelectedAction}>
+                      <Text style={selectedAction.kind === "complete" ? styles.actionButtonText : styles.cancelButtonText}>
+                        {selectedAction.kind === "complete" ? "Confirm completion" : "Confirm leave"}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              )}
+            </View>
+          </View>
+        </Modal>
+      ) : null}
       <Text style={styles.subtitle}>Track posted jobs and jobs you have applied for with clear status labels.</Text>
       <FeedbackNotice type="info" text="This is your FEN activity: posted jobs, applications, selected work, and history." />
       <Pressable style={styles.clearButton} onPress={handleClearOldJobs} disabled={clearingOld}>
         <Text style={styles.clearButtonText}>{clearingOld ? "Clearing..." : "Clear old posted jobs"}</Text>
       </Pressable>
-
-      {errorText ? (
-        <FeedbackNotice type="error" text={errorText} />
-      ) : null}
 
       {actionMessage ? (
         <FeedbackNotice type={actionMessage.type} text={actionMessage.text} />
@@ -603,7 +641,7 @@ export default function MyJobsScreen() {
                 detailLines={getSelectedJobDetails(job)}
                 onOpenChat={() => handleOpenChat(app)}
                 onComplete={job?.status === "in_progress" ? () => handleCompleteActiveJob(job) : undefined}
-                onLeave={job?.status !== "completed" && job?.status !== "cancelled" ? () => handleLeaveSelectedJob(app) : undefined}
+                onLeave={() => openSelectedAction("leave", job)}
               />
             );
           })
@@ -734,6 +772,30 @@ function createStyles(theme: Theme) {
     fontSize: 13,
     lineHeight: 18,
   },
+  confirmOverlay: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    padding: 20,
+  },
+  confirmPanel: {
+    width: "100%",
+    maxWidth: 420,
+    padding: 18,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.borderStrong,
+    borderRadius: 8,
+    backgroundColor: theme.colors.surface,
+  },
+  confirmTitle: {
+    color: theme.colors.text,
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  confirmProgress: { flexDirection: "row", alignItems: "center", gap: 8 },
+  confirmActions: { flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: 8 },
   actionButton: {
     backgroundColor: theme.colors.accentSoft,
     borderColor: theme.colors.borderStrong,

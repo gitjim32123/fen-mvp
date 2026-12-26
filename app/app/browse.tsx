@@ -1,3 +1,4 @@
+import { startFocusedRefresh } from "../../lib/focusedRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from "react-native";
 import * as Linking from "expo-linking";
@@ -140,7 +141,6 @@ export default function BrowseScreen() {
   const routePreviewKeysRef = useRef<Record<string, string>>({});
   const latestRoutePreviewRequestRef = useRef(0);
   const jobsLoadRequestIdRef = useRef(0);
-  const jobsPollInFlightRef = useRef<Promise<void> | null>(null);
   const mountedRef = useRef(false);
 
   useEffect(() => {
@@ -166,21 +166,28 @@ export default function BrowseScreen() {
         // Keep matching inputs stable when a background poll returns the same rows.
         setJobs((previous) => JSON.stringify(previous) === JSON.stringify(data) ? previous : data);
 
+        setLoading(false);
         const profile = await getProfile().catch(() => null);
+        if (!isCurrentRequest()) return;
         const transportMode = profile?.transport_mode || "unspecified";
         if (isCurrentRequest()) setWorkerRouteMode(routeModeFromTransportMode(transportMode));
 
         const profilePostcode = profile?.postcode?.trim();
         if (isCurrentRequest()) setWorkerMapArea(normalizePostcodeDistrict(profilePostcode));
         const fromPoint = profilePostcode ? await geocodePostcodeArea(profilePostcode) : null;
-        if (!fromPoint || !isCurrentRequest()) return;
+        if (!isCurrentRequest()) return;
+        if (!fromPoint) {
+          setTravelByJobId({});
+          return;
+        }
 
         const estimates: Record<string, { distance: string; time: string; miles: number }> = {};
         for (const job of data) {
           const jobPostcode = normalizePostcodeDistrict((job as any).postcode_district) || normalizePostcodeDistrict(job.postcode);
           if (!jobPostcode) continue;
           const toPoint = await geocodePostcodeArea(jobPostcode);
-          if (!toPoint || !isCurrentRequest()) continue;
+          if (!isCurrentRequest()) return;
+          if (!toPoint) continue;
           const miles = estimateMiles(fromPoint, toPoint);
           estimates[job.id] = {
             distance: `${formatDistanceRange(miles)} from your profile area`,
@@ -199,32 +206,15 @@ export default function BrowseScreen() {
       }
   }, []);
 
-  useEffect(() => {
-    loadJobs();
-    return () => { jobsLoadRequestIdRef.current++; };
-  }, [loadJobs]);
-
   useFocusEffect(
     useCallback(() => {
-      loadJobs(false);
-      return () => { jobsLoadRequestIdRef.current++; };
+      const stop = startFocusedRefresh(loadJobs, 15000);
+      return () => {
+        stop();
+        jobsLoadRequestIdRef.current++;
+      };
     }, [loadJobs])
   );
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (jobsPollInFlightRef.current) return;
-      const poll = loadJobs(false);
-      jobsPollInFlightRef.current = poll;
-      void poll.finally(() => {
-        if (jobsPollInFlightRef.current === poll) jobsPollInFlightRef.current = null;
-      });
-    }, 15000);
-    return () => {
-      jobsLoadRequestIdRef.current++;
-      clearInterval(timer);
-    };
-  }, [loadJobs]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -276,7 +266,7 @@ export default function BrowseScreen() {
 
         const taskDurationMinutes = getJobMatchingTaskDurationMinutes();
         if (!taskDurationMinutes) {
-          setMatchingNotice("Best jobs unavailable until a matching task duration is configured.");
+          setMatchingNotice("We need an estimate of job length to compare earnings.");
           return;
         }
 
@@ -600,7 +590,7 @@ export default function BrowseScreen() {
             <FeedbackNotice type="info" text={matchingNotice} />
           ) : null}
           {matchingEnabled && Object.keys(matchesByJobId).length > 0 ? (
-            <Text style={styles.matchingTitle}>Best jobs for me</Text>
+            <Text style={styles.matchingTitle}>Best jobs for me · Estimates assume {getJobMatchingTaskDurationMinutes()} minutes of work and travel there only.</Text>
           ) : null}
           {displayedJobs.map((job) => (
             <JobCard

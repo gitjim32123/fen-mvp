@@ -113,6 +113,18 @@ async function requestJobMatches(
   if (!body || !Array.isArray(body.ranked_jobs)) {
     throw new Error("Job matching response did not include ranked jobs.");
   }
+  const requested = new Map(jobs.slice(0, 25).map(job => [job.jobId, job]));
+  const seen = new Set<string>();
+  for (const match of body.ranked_jobs) {
+    const job = requested.get(match?.job_id);
+    if (!job || seen.has(job.jobId) || !Number.isInteger(match.rank) || match.rank < 1
+      || !["available", "partial", "unavailable"].includes(match.status)
+      || (match.best_mode && !modes.includes(match.best_mode))
+      || (match.profitability && match.profitability.job_price_pence !== job.pricePence)) {
+      throw new Error("We couldn't match the travel estimates to these jobs.");
+    }
+    seen.add(job.jobId);
+  }
   return body as JobMatchResponse;
 }
 

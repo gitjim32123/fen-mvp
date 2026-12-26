@@ -1,3 +1,4 @@
+import { startFocusedRefresh } from "../../../lib/focusedRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -28,7 +29,7 @@ export default function ConversationScreen() {
   const [reportingConversation, setReportingConversation] = useState(false);
   const [requiresSignIn, setRequiresSignIn] = useState(false);
   const conversationRequestIdRef = useRef(0);
-  const conversationPollInFlightRef = useRef<Promise<void> | null>(null);
+  const sendingRef = useRef(false);
   const mountedRef = useRef(false);
 
   useEffect(() => {
@@ -78,38 +79,20 @@ export default function ConversationScreen() {
       }
   }, [conversationId]);
 
-  useEffect(() => {
-    setSendError(null);
-    setConversationFeedback(null);
-    loadConversation();
-    return () => { conversationRequestIdRef.current++; };
-  }, [loadConversation]);
-
   useFocusEffect(
     useCallback(() => {
       setSendError(null);
       setConversationFeedback(null);
-      loadConversation(false);
-      return () => { conversationRequestIdRef.current++; };
+      const stop = startFocusedRefresh(loadConversation, 4000);
+      return () => {
+        stop();
+        conversationRequestIdRef.current++;
+      };
     }, [loadConversation])
   );
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (conversationPollInFlightRef.current) return;
-      const poll = loadConversation(false);
-      conversationPollInFlightRef.current = poll;
-      void poll.finally(() => {
-        if (conversationPollInFlightRef.current === poll) conversationPollInFlightRef.current = null;
-      });
-    }, 4000);
-    return () => {
-      conversationRequestIdRef.current++;
-      clearInterval(timer);
-    };
-  }, [loadConversation]);
-
   async function handleSend() {
+    if (sendingRef.current || isReadOnly) return;
     if (!newMessage.trim()) {
       setSendError("Enter a message before sending.");
       return;
@@ -119,6 +102,7 @@ export default function ConversationScreen() {
       return;
     }
     try {
+      sendingRef.current = true;
       setSending(true);
       setSendError(null);
       setConversationFeedback(null);
@@ -129,13 +113,14 @@ export default function ConversationScreen() {
       await loadConversation(false);
       if (!mountedRef.current) return;
       if ((msg as any).activity_warning) {
-        setSendError(`Message sent, but recent activity could not refresh: ${(msg as any).activity_warning}`);
+        setSendError("Message sent. Recent activity may take a moment to update.");
       }
     } catch (err: any) {
       if (!mountedRef.current) return;
       setSendError(err?.message || "Message could not be sent.");
       Alert.alert("Could not send", err?.message || "Something went wrong.");
     } finally {
+      sendingRef.current = false;
       if (mountedRef.current) setSending(false);
     }
   }
@@ -234,7 +219,7 @@ export default function ConversationScreen() {
               <Text style={styles.smallButtonText}>Open job</Text>
             </Pressable>
           ) : null}
-          <Pressable style={styles.smallButton} onPress={handleReportConversation} disabled={reportingConversation}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Report conversation" style={styles.smallButton} onPress={handleReportConversation} disabled={reportingConversation}>
             <Text style={styles.smallButtonText}>{reportingConversation ? "Reporting..." : "Report conversation"}</Text>
           </Pressable>
         </View>
@@ -254,7 +239,7 @@ export default function ConversationScreen() {
           }
         />
       ) : (
-        <FeedbackNotice type="info" text="Keep arrangements clear. FEN does not process payments in this MVP." />
+        <FeedbackNotice type="info" text="Agree the job and payment here. FEN does not handle payments." />
       )}
 
       <View style={styles.guidancePanel}>
@@ -305,6 +290,7 @@ export default function ConversationScreen() {
         <View style={styles.composerRow}>
           <TextInput
             style={styles.input}
+            accessibilityLabel="Message"
             placeholder={isReadOnly ? "Chat is read-only" : "Type a message..."}
             placeholderTextColor={theme.colors.placeholder}
             value={newMessage}
@@ -315,6 +301,9 @@ export default function ConversationScreen() {
           />
           <Pressable
             style={[styles.sendButton, (!newMessage.trim() || sending || isReadOnly) && styles.sendButtonDisabled]}
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
+            accessibilityState={{ busy: sending, disabled: !newMessage.trim() || sending || isReadOnly }}
             onPress={handleSend}
             disabled={!newMessage.trim() || sending || isReadOnly}
           >

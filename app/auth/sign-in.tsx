@@ -99,7 +99,7 @@ export default function SignInScreen() {
       setResetCooldown(45);
       setResetMessage({
         type: "success",
-        text: "If that email is registered, Supabase will send password reset instructions.",
+        text: "If that email is registered, you’ll receive a link to reset your password.",
       });
     } catch (err: any) {
       console.log("Password reset request failed", err);
@@ -141,8 +141,8 @@ export default function SignInScreen() {
           <Text style={styles.noticeText}>Please verify your email before posting, applying, or messaging.</Text>
         </View>
 
-        <TrustBanner title="MVP payments">
-          FEN does not process payments in this MVP. Any payment is agreed directly between users.
+        <TrustBanner title="How payment works">
+          Agree the amount and how to pay directly with each other. FEN does not handle payments.
         </TrustBanner>
 
         <TextInput placeholder="Email" accessibilityLabel="Email" autoComplete="username" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} editable={!loading} />

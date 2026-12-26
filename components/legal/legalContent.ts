@@ -11,7 +11,7 @@ export const legalPages = {
   privacy: {
     title: "Privacy summary",
     sections: [
-      "FEN keeps exact address details hidden in the MVP until a helper is chosen.",
+      "Use only your postcode area in public posts. Check photos for house numbers and personal details.",
       "We use profile, job, application, and message information to run the FEN service.",
       "Do not share sensitive personal information in public job descriptions.",
       "You can keep arrangements inside job-specific messages where possible.",
@@ -29,7 +29,7 @@ export const legalPages = {
   payments: {
     title: "Payments summary",
     sections: [
-      "FEN does not process payments in the MVP.",
+      "FEN does not process payments.",
       "Any payment amount, timing, and method is arranged directly between users.",
       "FEN is not responsible for payment disputes, missed payments, refunds, or losses.",
       "Agree the amount and method directly before work starts.",
