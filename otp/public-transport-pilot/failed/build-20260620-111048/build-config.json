@@ -1,0 +1,11 @@
+{
+    "configVersion":  "phase-5e-public-transport-pilot",
+    "dataImportReport":  true,
+    "buildReportDir":  "file:///C:/Dev/route-ai-agent/otp/public-transport-pilot/builds/build-20260620-111048/data/graph/report",
+    "graph":  "file:///C:/Dev/route-ai-agent/otp/public-transport-pilot/builds/build-20260620-111048/data/graph/graph.obj",
+    "osm":  [
+                {
+                    "source":  "file:///C:/Dev/route-ai-agent/otp/data/osm/uk.osm.pbf"
+                }
+            ]
+}

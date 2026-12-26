@@ -1,0 +1,6 @@
+{
+    "configVersion":  "phase-5e-public-transport-pilot",
+    "dataImportReport":  true,
+    "buildReportDir":  "file:///C:/Dev/FEN-MASTER/route-ai-agent/otp/public-transport-pilot/current/data/graph/report",
+    "graph":  "file:///C:/Dev/FEN-MASTER/route-ai-agent/otp/public-transport-pilot/current/data/graph/graph.obj"
+}

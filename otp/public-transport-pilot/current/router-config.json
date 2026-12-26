@@ -1,0 +1,8 @@
+{
+  "configVersion": "phase-1-osm-only",
+  "routingDefaults": {
+    "walkSpeed": 1.33,
+    "bikeSpeed": 5.0
+  },
+  "gtfsApi": {}
+}

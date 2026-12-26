@@ -1,0 +1,11 @@
+{
+  "configVersion": "phase-1-osm-only",
+  "dataImportReport": true,
+  "buildReportDir": "file:///C:/Dev/FEN-MASTER/route-ai-agent/otp/data/graph/report",
+  "graph": "file:///C:/Dev/FEN-MASTER/route-ai-agent/otp/data/graph/graph.obj",
+  "osm": [
+    {
+      "source": "file:///C:/Dev/FEN-MASTER/route-ai-agent/otp/data/osm/uk.osm.pbf"
+    }
+  ]
+}
