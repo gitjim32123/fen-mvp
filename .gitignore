@@ -10,6 +10,7 @@ web-build/
 expo-env.d.ts
 
 # Native
+.kotlin/
 *.orig.*
 *.jks
 *.p8
@@ -30,9 +31,21 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
+
+# Supabase local metadata
+supabase/.temp/
+
+# historical local backups
+archive/
+FEN!/
 
 # typescript
 *.tsbuildinfo
 
 app-example
+
+# generated native folders
+/ios
+/android

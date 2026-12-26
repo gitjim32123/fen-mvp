@@ -18,6 +18,15 @@ export type Profile = {
   is_suspended: boolean;
 };
 
+export type JobPhoto = {
+  id: string;
+  job_id: string;
+  uploader_id: string;
+  storage_path: string;
+  display_order: number;
+  content_type?: string | null;
+  created_at: string;
+};
 export type Job = {
   id: string;
   poster_id: string;
@@ -34,6 +43,17 @@ export type Job = {
   accepted_worker_id?: string;
   tools_supplied: boolean;
   cancel_reason?: string;
+  deleted_at?: string | null;
+  commitment_window_starts_at?: string | null;
+  commitment_travel_minutes_max?: number | null;
+  commitment_worker_outcode?: string | null;
+  commitment_job_outcode?: string | null;
+  commitment_transport_mode?: TransportMode | string | null;
+  commitment_calculated_at?: string | null;
+  commitment_agreed_at?: string | null;
+  commitment_estimate_version?: string | null;
+  lat?: number | null;
+  lng?: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -62,4 +82,10 @@ export type Conversation = {
   poster_id: string;
   worker_id: string;
   is_archived: boolean;
+  updated_at?: string;
+  job?: {
+    title?: string;
+    status?: JobStatus;
+    accepted_worker_id?: string | null;
+  };
 };

@@ -1,0 +1,7 @@
+{
+  "name": "image-size",
+  "version": "2.4.0",
+  "private": true,
+  "main": "index.cjs",
+  "description": "Metro local-asset compatibility adapter for the pinned upstream image parser"
+}

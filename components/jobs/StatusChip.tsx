@@ -1,11 +1,27 @@
 import { StyleSheet, Text, View } from "react-native";
+import { useTheme } from "../ui/ThemeProvider";
+import type { Theme } from "../ui/theme";
 
 type Props = {
-  label: "Open" | "Held" | "Confirm pending" | "In progress" | "Completed" | "Cancelled" | "Need now" | "Today" | "Flexible";
+  label:
+    | "Open"
+    | "Held"
+    | "Confirm pending"
+    | "In progress"
+    | "Completed"
+    | "Cancelled"
+    | "Need now"
+    | "Today"
+    | "Flexible"
+    | "Applied"
+    | "Rejected"
+    | "Selected"
+    | "Withdrawn";
 };
 
 export default function StatusChip({ label }: Props) {
-  const tone = getTone(label);
+  const theme = useTheme();
+  const tone = getTone(label, theme);
 
   return (
     <View style={[styles.chip, { backgroundColor: tone.bg, borderColor: tone.border }]}>
@@ -14,26 +30,33 @@ export default function StatusChip({ label }: Props) {
   );
 }
 
-function getTone(label: Props["label"]) {
+function getTone(label: Props["label"], theme: Theme) {
   switch (label) {
     case "Open":
-      return { bg: "#20172E", border: "#5B3A87", text: "#E7D9FF" };
+      return { bg: theme.colors.successBg, border: theme.colors.success, text: theme.colors.successText };
     case "Held":
-      return { bg: "#2B1E15", border: "#8B5A2B", text: "#FFDDB7" };
+      return { bg: theme.colors.warningBg, border: theme.colors.warning, text: theme.colors.warningText };
     case "Confirm pending":
-      return { bg: "#182033", border: "#3D5A93", text: "#D6E3FF" };
+      return { bg: theme.colors.infoBg, border: theme.colors.info, text: theme.colors.infoText };
     case "In progress":
-      return { bg: "#15251E", border: "#2E7A59", text: "#D0F5E2" };
+      return { bg: theme.colors.infoBg, border: theme.colors.info, text: theme.colors.infoText };
     case "Completed":
-      return { bg: "#16231A", border: "#3E8F58", text: "#D7F5DE" };
+      return { bg: theme.colors.successBg, border: theme.colors.success, text: theme.colors.successText };
     case "Cancelled":
-      return { bg: "#2B161B", border: "#8E4656", text: "#FFD8DE" };
+      return { bg: theme.colors.dangerBg, border: theme.colors.danger, text: theme.colors.dangerText };
+    case "Applied":
+      return { bg: theme.colors.infoBg, border: theme.colors.info, text: theme.colors.infoText };
+    case "Selected":
+      return { bg: theme.colors.warningBg, border: theme.colors.warning, text: theme.colors.warningText };
+    case "Rejected":
+    case "Withdrawn":
+      return { bg: theme.colors.surfaceAlt, border: theme.colors.borderStrong, text: theme.colors.muted };
     case "Need now":
-      return { bg: "#2A1E3D", border: "#B56CFF", text: "#F0E2FF" };
+      return { bg: theme.colors.accentSoft, border: theme.colors.accent, text: theme.colors.text };
     case "Today":
-      return { bg: "#231D35", border: "#8C65D3", text: "#E8D9FF" };
+      return { bg: theme.colors.surfaceAlt, border: theme.colors.borderStrong, text: theme.colors.text };
     default:
-      return { bg: "#1B1826", border: "#4E4467", text: "#D8CCEF" };
+      return { bg: theme.colors.surfaceAlt, border: theme.colors.borderStrong, text: theme.colors.muted };
   }
 }
 

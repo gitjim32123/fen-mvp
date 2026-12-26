@@ -1,15 +1,61 @@
 {
   "expo": {
-    "name": "FastEarnNearby MVP",
-    "slug": "fen-mvp",
+    "name": "FEN",
+    "slug": "fen",
     "version": "1.0.0",
-    "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "scheme": "fen",
-    "web": {
-      "bundler": "metro"
+    "ios": {
+      "bundleIdentifier": "com.jimjam12321.fen",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
-    "assetBundlePatterns": ["**/*"]
+    "android": {
+      "package": "com.jimjam12321.fen",
+      "versionCode": 1
+    },
+    "orientation": "portrait",
+    "icon": "./assets/images/fen-app-icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "fen",
+    "splash": {
+      "image": "./assets/images/splash.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#0B0714"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "plugins": [
+      "@maplibre/maplibre-react-native",
+      "expo-video",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow FEN to use your location to find the postcode area for your job.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow FEN to access photos you choose for job listings.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "3c8f1c37-9acc-4eed-9db1-f32bbe2d1446"
+      }
+    },
+    "owner": "jimjam12321"
   }
 }

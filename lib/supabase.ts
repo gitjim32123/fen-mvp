@@ -1,15 +1,35 @@
-import "react-native-url-polyfill/auto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
+import { Platform } from "react-native";
+import "react-native-url-polyfill/auto";
 
-const supabaseUrl = "https://tzdtumvoiajmfpymmgky.supabase.co";
-const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR6ZHR1bXZvaWFqbWZweW1tZ2t5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUyODcxMDIsImV4cCI6MjA5MDg2MzEwMn0.KYXzNYtSpv7yI1hmgvxxh5GE1BL77XruW9Q04e3hXIw";
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey =
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
-export const supabase = createClient(supabaseUrl, supabaseKey, {
+if (!supabaseUrl) {
+  throw new Error("Missing EXPO_PUBLIC_SUPABASE_URL");
+}
+
+if (!supabaseAnonKey) {
+  throw new Error("Missing EXPO_PUBLIC_SUPABASE_ANON_KEY");
+}
+
+const isWeb = Platform.OS === "web";
+const isServer = typeof window === "undefined";
+
+const nativeStorage = {
+  getItem: (key: string) => AsyncStorage.getItem(key),
+  setItem: (key: string, value: string) => AsyncStorage.setItem(key, value),
+  removeItem: (key: string) => AsyncStorage.removeItem(key),
+};
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
-    storage: AsyncStorage as any,
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: false,
+    storage: !isServer && !isWeb ? nativeStorage : undefined,
+    persistSession: !isServer,
+    autoRefreshToken: !isServer && !isWeb,
+    detectSessionInUrl: !isServer && isWeb,
   },
 });
