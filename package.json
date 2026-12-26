@@ -20,7 +20,7 @@
     "test:job-suggestions": "node scripts/test-job-suggestions.mjs",
     "test:map-privacy": "node scripts/test-map-privacy.mjs",
     "test:applications": "node scripts/test-applications.mjs",
-    "test:journey": "node scripts/test-journey.mjs && node scripts/test-open-code-items.mjs && node scripts/test-reports.mjs",
+    "test:journey": "node scripts/test-journey.mjs && node scripts/test-open-code-items.mjs && node scripts/test-reports.mjs && node scripts/test-contact.mjs",
     "test:my-jobs": "node scripts/test-my-jobs.mjs",
     "test:job-lifecycle": "node scripts/test-job-lifecycle.mjs",
     "test:messaging-photos": "node scripts/test-messaging-photos.mjs",

@@ -2,6 +2,12 @@
 
 FEN is an Expo Router app for local one-off jobs. Workers can browse jobs, apply, message selected posters, and view route/profitability recommendations backed by the separate `route-ai-agent` API.
 
+## Source review and project home
+
+The existing [FEN GitHub repository](https://github.com/gitjim32123/fen-mvp) hosts the app and a routing source snapshot on separate branches. The [current app draft review](https://github.com/gitjim32123/fen-mvp/pull/1) contains the app candidate. The [routing source review](https://github.com/gitjim32123/fen-mvp/tree/routing/source-review-20261226) contains the existing tested Python code without downloaded feeds or generated graphs. The original routing history remains in the local repository and verified recovery bundle: historical binaries exceed GitHub's normal file limit, so the published routing branch is an independent source snapshot with a provenance note. These are two local repositories, not two user-facing services. Do not merge the unrelated routing branch into the app branch or replace either checkout. No new GitHub repository or replacement application is required.
+
+Source publication is not deployment. The draft candidate remains subject to final safety/support operations, privacy/legal decisions, real final-URL authentication checks, routing readiness and full browser/device acceptance. Keep the established branding, free membership and direct payment model. Apply approved database changes and deploy only the specifically verified release with backup and rollback evidence.
+
 ## Stack
 
 - Expo SDK 54 with Expo Router
