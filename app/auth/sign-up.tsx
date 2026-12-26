@@ -33,7 +33,7 @@ export default function SignUpScreen() {
   const [transportMode, setTransportMode] = useState<TransportMode>("unspecified");
   const [understandsPlatform, setUnderstandsPlatform] = useState(false);
 
-  const passwordTooShort = password.length > 0 && password.length < 6;
+  const passwordTooShort = password.length > 0 && password.length < 12;
 
   async function handleSignUp() {
     setSuccessMessage(null);
@@ -43,14 +43,14 @@ export default function SignUpScreen() {
       Alert.alert("Missing fields", "Enter your display name, email and password.");
       return;
     }
-    if (password.length < 6) {
-      setErrorText("Password must be at least 6 characters.");
-      Alert.alert("Password too short", "Password must be at least 6 characters.");
+    if (password.length < 12) {
+      setErrorText("Password must be at least 12 characters.");
+      Alert.alert("Password too short", "Password must be at least 12 characters.");
       return;
     }
     if (!understandsPlatform) {
-      setErrorText("Tick the box to confirm you understand how FEN works.");
-      Alert.alert("Confirm platform basics", "Tick the box to confirm you understand how FEN works.");
+      setErrorText("Tick the box to confirm you are 18 or over, understand FEN, and agree to the Terms.");
+      Alert.alert("Confirm platform basics", "Tick the box to confirm you are 18 or over, understand FEN, and agree to the Terms.");
       return;
     }
     const area = normalizePostcodeDistrict(postcode);
@@ -83,6 +83,7 @@ export default function SignUpScreen() {
         <Image source={require("../../assets/images/fen-logo.png")} style={styles.icon} />
 
         <Text style={styles.title}>Register</Text>
+        <Text style={styles.subtitle}>You must be 18 or over to use FEN.</Text>
         <Text style={styles.subtitle}>Post a job or earn money helping someone nearby. There’s no membership fee.</Text>
 
         <WelcomeVideo />
@@ -104,10 +105,10 @@ export default function SignUpScreen() {
         <TextInput placeholder="Email" accessibilityLabel="Email" autoComplete="email" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} editable={!loading} />
         <Text style={styles.subtitle}>Postcode is optional. We only need the first part, such as DN11.</Text>
         <TextInput placeholder="Postcode" accessibilityLabel="Postcode" autoComplete="postal-code" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="characters" value={postcode} onChangeText={setPostcode} editable={!loading} />
-        <Text style={styles.subtitle}>Use at least 6 characters for your password.</Text>
-        <TextInput placeholder="Password" accessibilityLabel="Password" autoComplete="new-password" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} secureTextEntry value={password} onChangeText={setPassword} editable={!loading} />
+        <Text style={styles.subtitle}>Use at least 12 characters for your password.</Text>
+        <TextInput placeholder="Password" accessibilityLabel="Password" autoComplete="new-password" autoCapitalize="none" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} secureTextEntry value={password} onChangeText={setPassword} editable={!loading} />
         {passwordTooShort ? (
-          <Text style={styles.validationText}>Password must be at least 6 characters.</Text>
+          <Text style={styles.validationText}>Password must be at least 12 characters.</Text>
         ) : null}
 
         <Text style={styles.sectionLabel}>Transport</Text>
@@ -134,6 +135,7 @@ export default function SignUpScreen() {
 
         <Pressable
           accessibilityRole="checkbox"
+          accessibilityLabel="I confirm I am 18 or over, understand FEN, agree to the Terms and have read the Privacy Notice"
           accessibilityState={{ checked: understandsPlatform, disabled: loading }}
           style={[styles.confirmBox, understandsPlatform && styles.confirmBoxActive]}
           onPress={() => setUnderstandsPlatform((v) => !v)}
@@ -144,7 +146,7 @@ export default function SignUpScreen() {
           </View>
           <View style={styles.confirmCopy}>
             <Text style={styles.confirmText}>
-              I understand that FEN connects people. It does not employ helpers, supervise work or handle payments.
+              I confirm I am 18 or over, understand FEN connects people without supervising work or handling payments, agree to the Terms and have read the Privacy Notice.
             </Text>
             {!understandsPlatform ? (
               <Text style={styles.confirmHint}>Tick this to activate Create account.</Text>
@@ -154,7 +156,7 @@ export default function SignUpScreen() {
 
         <View style={styles.legalRow}>
           <Pressable onPress={() => router.push("/legal/terms")}><Text style={styles.legalLink}>Terms</Text></Pressable>
-          <Pressable onPress={() => router.push("/legal/privacy")}><Text style={styles.legalLink}>Privacy</Text></Pressable>
+          <Pressable onPress={() => router.push("/legal/privacy")}><Text style={styles.legalLink}>Privacy Notice</Text></Pressable>
           <Pressable onPress={() => router.push("/legal/safety")}><Text style={styles.legalLink}>Safety</Text></Pressable>
           <Pressable onPress={() => router.push("/legal/payments")}><Text style={styles.legalLink}>Payments</Text></Pressable>
         </View>

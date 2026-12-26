@@ -10,6 +10,7 @@ function AppShell() {
       <Stack.Screen name="index" />
       <Stack.Screen name="auth/sign-in" />
       <Stack.Screen name="auth/sign-up" />
+      <Stack.Screen name="auth/reset-password" />
       <Stack.Screen name="app" />
       <Stack.Screen name="legal/terms" />
       <Stack.Screen name="legal/privacy" />

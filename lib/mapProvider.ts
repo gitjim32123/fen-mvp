@@ -14,6 +14,16 @@ export function getWebMapConfig(): WebMapConfig {
     routeAiEnvValue("EXPO_PUBLIC_MAP_PROVIDER") ||
     routeAiEnvValue("MAP_PROVIDER") ||
     "svg";
+  // Explicit opt-in only; existing configured providers and schematic fallback
+  // are unchanged. No account, paid plan, or API key is required for this candidate.
+  if (providerValue.toLowerCase() === "openfreemap") {
+    return {
+      provider: "maplibre",
+      styleUrl: "https://tiles.openfreemap.org/styles/liberty",
+      attribution: "OpenFreeMap © OpenMapTiles",
+      apiKey: null,
+    };
+  }
   const provider: MapProvider = providerValue.toLowerCase() === "maplibre" ? "maplibre" : "svg";
 
   return {

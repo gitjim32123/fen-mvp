@@ -1,3 +1,4 @@
+import { MapDataAttribution } from "./MapDataAttribution";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -114,6 +115,8 @@ function MapLibreBrowseMap({
         if (!active || !mapContainerRef.current) return;
         maplibreRef.current = module;
         const maplibregl = getMapLibreRuntime(module);
+        // Metro emits classic bundles. Load MapLibre's ESM worker from same-origin public assets.
+        maplibregl.setWorkerUrl(new URL("/maplibre/maplibre-gl-worker.mjs", window.location.origin).href);
         const map = new maplibregl.Map({
           container: mapContainerRef.current,
           style: styleUrl,
@@ -340,10 +343,8 @@ function MapLibreBrowseMap({
           </View>
         )}
 
-        {attribution ? (
-          <Text style={styles.attribution} numberOfLines={1}>{attribution}</Text>
-        ) : null}
       </View>
+      <MapDataAttribution kind="map" providerCredit={attribution} />
     </View>
   );
 }
@@ -487,6 +488,8 @@ function createStyles(theme: Theme) {
       paddingHorizontal: 12,
       paddingVertical: 10,
       maxWidth: 300,
+      flexShrink: 1,
+      minWidth: 0,
     },
     mapTitle: {
       color: theme.colors.text,
@@ -502,6 +505,7 @@ function createStyles(theme: Theme) {
       marginTop: 2,
     },
     mapControls: {
+      flexShrink: 0,
       gap: 8,
     },
     controlButton: {
@@ -751,20 +755,6 @@ function createStyles(theme: Theme) {
       borderRadius: 999,
       paddingHorizontal: 12,
       paddingVertical: 8,
-    },
-    attribution: {
-      position: "absolute",
-      right: 8,
-      bottom: 4,
-      zIndex: 3,
-      maxWidth: 320,
-      color: theme.colors.subtle,
-      backgroundColor: theme.colors.overlaySoft,
-      fontSize: 10,
-      lineHeight: 13,
-      paddingHorizontal: 6,
-      paddingVertical: 3,
-      borderRadius: 4,
     },
   });
 }

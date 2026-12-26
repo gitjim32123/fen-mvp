@@ -215,10 +215,12 @@ export function formatRouteQuoteCost(route: RouteQuoteOption) {
     route.fare?.status === "available" && typeof route.fare.amount_pence === "number"
       ? route.fare.amount_pence
       : null;
-  const amount = directCost ?? verifiedFare;
+  // Transit prices must come from an explicitly available fare; a generic cost
+  // object may represent only one leg or omit an unknown ticket price.
+  const amount = isTransitMode(route.mode) ? verifiedFare : directCost ?? verifiedFare;
 
-  if (amount == null || !Number.isFinite(amount)) return null;
-  if (amount <= 0) return "Free";
+  if (route.status !== "available" || amount == null || !Number.isFinite(amount) || amount < 0) return null;
+  if (amount === 0) return "Free";
   return `\u00A3${(amount / 100).toFixed(2)}`;
 }
 

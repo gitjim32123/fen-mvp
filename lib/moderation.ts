@@ -143,6 +143,7 @@ export function scoreBusinessAdRisk(input: {
   const signals: string[] = [];
 
   for (const { pattern, label, points } of STRONG_SIGNALS) {
+    pattern.lastIndex = 0;
     if (pattern.test(text)) {
       score += points;
       signals.push(label);
@@ -150,6 +151,7 @@ export function scoreBusinessAdRisk(input: {
   }
 
   for (const { pattern, label, points } of MEDIUM_SIGNALS) {
+    pattern.lastIndex = 0;
     if (pattern.test(text)) {
       score += points;
       signals.push(label);

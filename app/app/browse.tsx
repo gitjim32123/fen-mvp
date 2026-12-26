@@ -1,3 +1,4 @@
+import { MapDataAttribution } from "../../components/jobs/MapDataAttribution";
 import { startFocusedRefresh } from "../../lib/focusedRefresh";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from "react-native";
@@ -592,6 +593,7 @@ export default function BrowseScreen() {
           {matchingEnabled && Object.keys(matchesByJobId).length > 0 ? (
             <Text style={styles.matchingTitle}>Best jobs for me · Estimates assume {getJobMatchingTaskDurationMinutes()} minutes of work and travel there only.</Text>
           ) : null}
+          <MapDataAttribution />
           {displayedJobs.map((job) => (
             <JobCard
               key={job.id}

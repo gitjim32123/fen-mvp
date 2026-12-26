@@ -66,6 +66,18 @@ export async function fetchJobMatches(
   try {
     return await requestJobMatches(workerLocation, jobs, JOB_MATCHING_MODES);
   } catch (error) {
+    if ((error as { code?: string })?.code === "TRAIN_MATCHING_NOT_SUPPORTED") {
+      let fallback: JobMatchResponse;
+      try {
+        fallback = await requestJobMatches(workerLocation, jobs, JOB_MATCHING_MODES.filter(mode => mode !== "train"));
+      } catch (fallbackError) {
+        if (!isTransitTimetableUnavailableError(fallbackError)) throw new Error(routeQuoteFailureMessage(fallbackError));
+        fallback = await requestJobMatches(workerLocation, jobs, NON_TRANSIT_JOB_MATCHING_MODES);
+      }
+      return { ...fallback, ranked_jobs: fallback.ranked_jobs.map(match => ({
+        ...match, reason: `Train is unavailable for this comparison. ${match.reason}`,
+      })) };
+    }
     if (isTransitTimetableUnavailableError(error)) {
       return requestJobMatches(workerLocation, jobs, NON_TRANSIT_JOB_MATCHING_MODES);
     }
@@ -132,8 +144,12 @@ async function responseErrorDetails(response: Response): Promise<{ code?: string
   try {
     if (typeof response.json === "function") {
       const body = await response.json();
+      const unsupportedTrain = response.status === 422 && Array.isArray(body?.detail) && body.detail.some((issue: any) =>
+        JSON.stringify(issue?.loc) === JSON.stringify(["body", "travel", "modes"])
+        && /train mode is not active for job matching/i.test(String(issue?.msg))
+      );
       return {
-        code: stringValue(body?.error?.code) || stringValue(body?.code),
+        code: unsupportedTrain ? "TRAIN_MATCHING_NOT_SUPPORTED" : stringValue(body?.error?.code) || stringValue(body?.code),
         message: stringValue(body?.error?.message) || stringValue(body?.message) || stringValue(body?.detail),
       };
     }

@@ -23,7 +23,7 @@ export async function applyToJob(jobId: string, message?: string) {
   const canApply = await supabase.rpc("can_apply_to_job", { p_job_id: jobId });
   if (canApply.error) throw canApply.error;
   if (!canApply.data) {
-    throw new Error("This job is no longer available for applications, or your application limit/profile status prevents applying.");
+    throw new Error("You cannot apply to this job right now. It may no longer be available, or an account or application limit may apply. Everyone can apply to up to 3 jobs in any 24 hours.");
   }
 
   const { data, error } = await supabase.rpc("apply_to_job", {

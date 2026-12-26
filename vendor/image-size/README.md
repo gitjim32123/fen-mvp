@@ -1,0 +1,2 @@
+# Metro image-size compatibility
+Metro 0.83.3 calls image-size with a local filename for ordinary assets and a Buffer for archive assets. The pinned upstream 2.4.0 parser expects bytes. This minimal build-time adapter reads the filename as bytes and calls the unchanged upstream parser. No parser downgrade, network service or runtime feature. Remove when the supported Expo/Metro stack accepts upstream 2.x directly.

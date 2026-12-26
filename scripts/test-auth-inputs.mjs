@@ -34,5 +34,6 @@ for (const [path, expected] of [
     assert.equal(field.get("autoCorrect"), "{false}", `${path}: ${label} must not be autocorrected`);
   }
   assert.ok(fields.get("Password").has("secureTextEntry"), `${path}: password masking`);
+  assert.equal(fields.get("Password").get("autoCapitalize"), "none", `${path}: password must not be capitalized by a phone keyboard`);
 }
 console.log("Auth input autofill and accessible-name checks passed.");

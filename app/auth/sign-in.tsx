@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
+import * as Linking from "expo-linking";
+import { requestPasswordReset } from "../../lib/passwordRecovery";
 import { signIn } from "../../lib/auth";
-import { supabase } from "../../lib/supabase";
 import { TrustBanner } from "../../components/ui/Premium";
 import { WelcomeVideo } from "../../components/ui/WelcomeVideo";
 import { useTheme, useThemeMode } from "../../components/ui/ThemeProvider";
@@ -34,6 +35,7 @@ function getPasswordResetErrorMessage(error: any) {
 }
 
 export default function SignInScreen() {
+  const isStaging = process.env.EXPO_PUBLIC_APP_ENV === "staging";
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { mode, setThemeMode } = useThemeMode();
@@ -94,15 +96,16 @@ export default function SignInScreen() {
     }
     try {
       setResetLoading(true);
-      const { error } = await supabase.auth.resetPasswordForEmail(targetEmail);
-      if (error) throw error;
+      const redirectTo = Platform.OS === "web" && typeof window !== "undefined"
+        ? `${window.location.origin}/auth/reset-password`
+        : Linking.createURL("/auth/reset-password");
+      await requestPasswordReset(targetEmail, redirectTo);
       setResetCooldown(45);
       setResetMessage({
         type: "success",
         text: "If that email is registered, you’ll receive a link to reset your password.",
       });
     } catch (err: any) {
-      console.log("Password reset request failed", err);
       setResetCooldown(45);
       setResetMessage({
         type: "error",
@@ -122,12 +125,14 @@ export default function SignInScreen() {
         <Image source={require("../../assets/images/fen-logo.png")} style={styles.icon} />
 
         <Text style={styles.title}>Sign in</Text>
+        {isStaging ? <Text accessibilityRole="alert" style={styles.noticeText}>Test version — use a test account. Your real FEN login and password recovery won’t work here.</Text> : null}
         <Text style={styles.subtitle}>Fast Earn Nearby connects local jobs with nearby people who can help.</Text>
         <WelcomeVideo />
 
         <View style={styles.appearanceRow}>
           <Text style={styles.appearanceText}>Dark mode</Text>
           <Switch
+            accessibilityLabel="Dark mode"
             value={darkModeEnabled}
             onValueChange={(enabled: boolean) => {
               void setThemeMode(enabled ? "dark" : "light");
@@ -146,7 +151,7 @@ export default function SignInScreen() {
         </TrustBanner>
 
         <TextInput placeholder="Email" accessibilityLabel="Email" autoComplete="username" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} editable={!loading} />
-        <TextInput placeholder="Password" accessibilityLabel="Password" autoComplete="current-password" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} secureTextEntry value={password} onChangeText={setPassword} editable={!loading} />
+        <TextInput placeholder="Password" accessibilityLabel="Password" autoComplete="current-password" autoCapitalize="none" autoCorrect={false} placeholderTextColor={theme.colors.placeholder} style={styles.input} secureTextEntry value={password} onChangeText={setPassword} editable={!loading} />
 
         {resetOpen ? (
           <View style={styles.resetPanel}>
@@ -178,6 +183,8 @@ export default function SignInScreen() {
               </Text>
             ) : null}
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send reset email"
               style={[styles.secondaryButton, (resetLoading || resetCooldown > 0) && styles.disabledButton]}
               onPress={handlePasswordReset}
               disabled={resetLoading || resetCooldown > 0}
@@ -195,11 +202,11 @@ export default function SignInScreen() {
 
         {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
 
-        <Pressable style={[styles.primaryButton, loading && styles.disabledButton]} onPress={handleSignIn} disabled={loading}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Sign in" style={[styles.primaryButton, loading && styles.disabledButton]} onPress={handleSignIn} disabled={loading}>
           {loading ? <ActivityIndicator size="small" color={theme.colors.accentText} /> : <Text style={styles.primaryButtonText}>Sign in</Text>}
         </Pressable>
 
-        <Pressable style={styles.forgotLink} onPress={openResetPanel} disabled={loading}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Forgot password?" style={styles.forgotLink} onPress={openResetPanel} disabled={loading}>
           <Text style={styles.forgotLinkText}>Forgot password?</Text>
         </Pressable>
 

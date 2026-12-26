@@ -103,12 +103,15 @@ export default function RouteQuotes({ jobPostcode, fallbackText }: RouteQuotesPr
         <View style={styles.headerTextColumn}>
           <Text style={styles.sectionTitle}>Travel options</Text>
           <Text style={styles.helperText}>
-            {expanded ? "Verified travel details are ready." : "Collapsed. Tap to compare walk, bicycle, car, bus, and train."}
+            {expanded ? "Compare available travel options below." : "Tap to compare walk, bicycle, car, bus, and train."}
           </Text>
         </View>
         <Text style={styles.expandText}>{expanded ? "Hide" : "Show"}</Text>
       </Pressable>
 
+      <Text style={styles.helperText}>
+        Bus and train coverage is regional, based on published timetables, not live departures. Fares may be unavailable.
+      </Text>
       {state.status === "loading" || state.status === "idle" ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator size="small" color={theme.colors.accent} />

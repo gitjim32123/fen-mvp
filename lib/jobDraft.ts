@@ -18,6 +18,7 @@ const NUMBER_WORDS: Record<string, number> = {
 };
 
 const CATEGORY_RULES: [JobCategory, RegExp][] = [
+  ["Other", /\b(?:borrow|borrowing)\b/i],
   ["Dog Walking", /\b(?:walk\b.{0,28}\b(?:dog|puppy)|(?:dog|puppy) walk(?:ing)?)\b/i],
   ["Shopping & Errands", /\b(?:bins?|shopping|groceries|pop to the shops?|pick up (?:some |my )?milk|keep an eye out for|look out for)\b/i],
   ["Garden & Outdoor", /\b(?:gardening|mow|cut (?:my |the )?grass|lawn|weeding|hedge)\b/i],

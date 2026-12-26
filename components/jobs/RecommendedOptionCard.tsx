@@ -157,6 +157,7 @@ export default function RecommendedOptionCard({ job }: RecommendedOptionCardProp
 
   return (
     <View style={styles.card}>
+      <Text style={{ color: theme.colors.muted, fontSize: 13, lineHeight: 19 }}>Bus and train estimates are regional and timetable-based. Check the operator before travelling.</Text>
       <Text style={styles.sectionTitle}>Recommended option</Text>
 
       {state.status === "loading" || state.status === "idle" ? (

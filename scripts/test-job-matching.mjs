@@ -362,4 +362,28 @@ await assert.rejects(
   /status 503/
 );
 
+const compatibilityCalls = [];
+let legacyBusUnavailable = false;
+sandbox.fetch = async (url, options) => {
+  const modes = JSON.parse(options.body).travel.modes;
+  compatibilityCalls.push(modes);
+  if (modes.includes("train")) return { ok: false, status: 422, json: async () => ({ detail: [{
+    loc: ["body", "travel", "modes"], msg: "Value error, Train mode is not active for job matching in Phase 5D.",
+  }] }) };
+  if (legacyBusUnavailable && modes.includes("bus")) return { ok: false, status: 500, json: async () => ({ error: { code: "OUTSIDE_SERVICE_PERIOD" } }) };
+  return { ok: true, json: async () => ({ status: "available", ranked_jobs: [{
+    rank: 1, job_id: "job-a", status: "available", recommendation: "accept", best_mode: "walk", score: 71, reason: "Walk available.",
+  }] }) };
+};
+const compatibilityJob = [{ jobId: "job-a", pricePence: 2000, taskDurationMinutes: 60, location: { latitude: 53.6, longitude: -1.2 }, startsAt: needNowTiming.startsAt }];
+const compatible = await matching.fetchJobMatches({ latitude: 53.5, longitude: -1.1 }, compatibilityJob);
+assert.deepEqual(compatibilityCalls, [["walk", "bicycle", "car", "bus", "train"], ["walk", "bicycle", "car", "bus"]]);
+assert.match(compatible.ranked_jobs[0].reason, /Train is unavailable/);
+compatibilityCalls.length = 0; legacyBusUnavailable = true;
+await matching.fetchJobMatches({ latitude: 53.5, longitude: -1.1 }, compatibilityJob);
+assert.deepEqual(compatibilityCalls, [["walk", "bicycle", "car", "bus", "train"], ["walk", "bicycle", "car", "bus"], ["walk", "bicycle", "car"]]);
+compatibilityCalls.length = 0;
+sandbox.fetch = async () => { compatibilityCalls.push("invalid"); return { ok: false, status: 422, json: async () => ({ detail: [{ loc: ["body", "jobs"], msg: "Invalid price" }] }) }; };
+await assert.rejects(matching.fetchJobMatches({ latitude: 53.5, longitude: -1.1 }, compatibilityJob), /status 422/);
+assert.equal(compatibilityCalls.length, 1);
 console.log("job matching tests passed");

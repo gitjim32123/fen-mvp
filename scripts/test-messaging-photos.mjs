@@ -22,6 +22,56 @@ const sending=load('lib/messaging.ts',{'./supabase':{supabase:{
 }},'./profiles':{getProfileDisplayNames:async()=>({})}});
 await assert.rejects(sending.sendMessage('conversation','wrong-job','hello'),/does not belong/);
 assert.equal(insertCount,0);
+// Restore only an archived conversation belonging to the current active assignment.
+let currentUser = 'worker', status = 'held', selectedWorker = 'worker', restoreError = null, restoredMissing = false;
+let restores = 0, archived = true;
+const restoreFilters = [];
+const restoring = load('lib/messaging.ts', {
+ './supabase': {supabase: {
+  auth: {getUser: async()=>({data:{user:currentUser ? {id:currentUser} : null},error:null})},
+  from: ()=>{
+   let updating = false;
+   const row=()=>({id:'conversation',job_id:'job',poster_id:'poster',worker_id:'worker',is_archived:archived,
+    poster:{display_name:'P'},worker:{display_name:'W'},job:{status,accepted_worker_id:selectedWorker}});
+   return {
+    select(){return this;},eq(...args){restoreFilters.push(args);return this;},or(value){restoreFilters.push(['or',value]);return this;},
+    update(values){assert.equal(values.is_archived,false);updating=true;restores++;return this;},
+    single:async()=>({data:row(),error:null}),
+    maybeSingle:async()=>{
+     if(updating && restoreError)return {data:null,error:restoreError};
+     if(updating && restoredMissing)return {data:null,error:null};
+     if(updating)archived=false;
+     return {data:row(),error:null};
+    },
+   };
+  },
+ }}, './profiles':{getProfileDisplayNames:async()=>({})},
+});
+for(const actor of ['poster','worker']) {
+ currentUser=actor;
+ for(const state of ['held','confirm_pending','in_progress']) {
+  status=state;archived=true;
+  const result=await restoring.createOrOpenConversation('job','poster','worker');
+  assert.equal(restoring.getConversationLifecycle(result,actor).isActive,true);
+ }
+}
+const successfulRestores=restores;
+for(const state of ['open','completed','cancelled']) {
+ status=state;archived=true;
+ assert.equal((await restoring.createOrOpenConversation('job','poster','worker')).is_archived,true);
+}
+status='held';selectedWorker='replacement';
+await restoring.createOrOpenConversation('job','poster','worker');
+selectedWorker='worker';currentUser='stranger';
+await restoring.createOrOpenConversation('job','poster','worker');
+assert.equal(restores,successfulRestores);
+currentUser=null;
+await assert.rejects(restoring.createOrOpenConversation('job','poster','worker'),/Not signed in/);
+currentUser='worker';restoreError=Error('restore failed');
+await assert.rejects(restoring.createOrOpenConversation('job','poster','worker'),/restore failed/);
+restoreError=null;restoredMissing=true;
+await assert.rejects(restoring.createOrOpenConversation('job','poster','worker'),/Could not reopen/);
+assert.ok(restoreFilters.some(([name,value])=>name==='or' && value==='poster_id.eq.worker,worker_id.eq.worker'));
 const removed=[];let uploads=0;
 const fakeSupabase = {
  auth: {getUser: async()=>({data:{user:{id:'owner'}}})},

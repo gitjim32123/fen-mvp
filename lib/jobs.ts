@@ -68,6 +68,8 @@ export async function postJob(formData: {
   urgency: string;
   tools_supplied?: boolean;
   preferred_start_at?: string;
+  collectionPostcode?: string;
+  deliveryPostcode?: string;
 }) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not signed in");
@@ -78,11 +80,21 @@ export async function postJob(formData: {
   const postcodeDistrict = normalizePostcodeDistrict(formData.postcode);
   const postcode = postcodeDistrict;
 
+  let description = formData.description;
+  if (formData.collectionPostcode !== undefined || formData.deliveryPostcode !== undefined) {
+    if (!isValidPostcodeDistrict(formData.collectionPostcode) || !isValidPostcodeDistrict(formData.deliveryPostcode)) {
+      throw new Error("Add valid collection and delivery postcode areas.");
+    }
+    const collection = normalizePostcodeDistrict(formData.collectionPostcode);
+    const delivery = normalizePostcodeDistrict(formData.deliveryPostcode);
+    description += `\n\nCollection area: ${collection}\nDelivery area: ${delivery}`;
+  }
+
   const { data, error } = await supabase
     .from("jobs")
     .insert([{
       title: formData.title,
-      description: formData.description,
+      description,
       budget_gbp: formData.budget_gbp,
       postcode,
       postcode_district: postcodeDistrict,

@@ -198,7 +198,31 @@ export async function createOrOpenConversation(jobId: string, posterId: string, 
     .maybeSingle();
 
   if (findError) throw findError;
-  if (existing) return existing;
+  if (existing) {
+    if (!existing.is_archived) return existing;
+
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError) throw authError;
+    if (!user) throw new Error("Not signed in");
+    // Only reactivate a chat for the current assignment. Historical chats stay archived.
+    const conversation = await getConversation(existing.id);
+    if (!getConversationLifecycle({ ...conversation, is_archived: false }, user.id).isActive) {
+      return existing;
+    }
+    const { data: restored, error: restoreError } = await supabase
+      .from("conversations")
+      .update({ is_archived: false })
+      .eq("id", existing.id)
+      .eq("job_id", jobId)
+      .eq("poster_id", posterId)
+      .eq("worker_id", workerId)
+      .or(`poster_id.eq.${user.id},worker_id.eq.${user.id}`)
+      .select("*")
+      .maybeSingle();
+    if (restoreError) throw restoreError;
+    if (!restored || restored.is_archived) throw new Error("Could not reopen this conversation. Please try again.");
+    return restored;
+  }
 
   const { data, error } = await supabase
     .from("conversations")

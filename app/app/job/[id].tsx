@@ -1,3 +1,5 @@
+import ReportForm from "../../../components/legal/ReportForm";
+import { MapDataAttribution } from "../../../components/jobs/MapDataAttribution";
 import { startFocusedRefresh } from "../../../lib/focusedRefresh";
 import { budgetHint, parseBudget } from "../../../lib/budget";
 import { hasPrivateDetails, privacyHint } from "../../../lib/jobDraft";
@@ -47,7 +49,7 @@ import {
   getTravelEstimateUnavailableText,
 } from "../../../lib/geocoding";
 import { createOrOpenConversation } from "../../../lib/messaging";
-import { hasReported, submitReport } from "../../../lib/reports";
+import { submitReport } from "../../../lib/reports";
 import { supabase } from "../../../lib/supabase";
 import { getProfileTravelArea } from "../../../lib/profiles";
 import type { Application, Job } from "../../../lib/types";
@@ -253,6 +255,7 @@ export default function JobDetailScreen() {
   });
   const [openingConversation, setOpeningConversation] = useState(false);
   const [reportingJob, setReportingJob] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -772,40 +775,37 @@ export default function JobDetailScreen() {
     });
   }
 
-  async function handleReport() {
+  async function handleReport(reason: string, details: string) {
     markFeedbackForCurrentJob();
     if (!currentUserId) {
       setActionMessage({ type: "error", text: "Sign in before reporting this job." });
       Alert.alert("Sign in required", "Sign in before reporting this job.");
-      return;
+      return false;
     }
     if (!jobId) {
       setActionMessage({ type: "error", text: "Report could not be sent because this job is missing details." });
-      return;
+      return false;
     }
     try {
       setReportingJob(true);
-      const alreadyReported = await hasReported(jobId, currentUserId);
-      if (!alreadyReported) {
-        await submitReport({
-          jobId,
-          reporterId: currentUserId,
-          reason: "Inappropriate content",
-          details: "Reported from job detail screen. User was advised to keep screenshots if unsafe.",
-        });
-      }
-      if (!mountedRef.current) return;
-      const text = alreadyReported
-        ? "You have already sent a report for this job. Please keep screenshots if unsafe."
-        : "Report sent. Please keep screenshots if unsafe.";
+      await submitReport({
+        jobId: jobId,
+        reporterId: currentUserId,
+        reason,
+        details: `Job detail. ${details}`.trim(),
+      });
+      if (!mountedRef.current) return false;
+      const text = "Report sent. If there is immediate danger, call 999. Do not save or share illegal imagery.";
       setActionMessage({ type: "success", text });
       Alert.alert("Report sent", text);
+      return true;
     } catch (err: any) {
       console.log("Could not report job", err?.message);
-      if (!mountedRef.current) return;
-      const text = "Report could not be sent. Please keep screenshots if unsafe.";
+      if (!mountedRef.current) return false;
+      const text = "Report could not be sent. If there is immediate danger, call 999. Do not save or share illegal imagery.";
       setActionMessage({ type: "error", text });
       Alert.alert("Could not send report", text);
+      return false;
     } finally {
       if (mountedRef.current) setReportingJob(false);
     }
@@ -1031,7 +1031,10 @@ export default function JobDetailScreen() {
         </View>
 
         {isSignedIn && !isPoster && (
-          <RecommendedOptionCard job={job} />
+          <>
+            <RecommendedOptionCard job={job} />
+            {jobMatchingEnabled ? <MapDataAttribution /> : null}
+          </>
         )}
 
         <View style={styles.card}>
@@ -1108,13 +1111,15 @@ export default function JobDetailScreen() {
           </View>
         )}
 
+        {isSignedIn && !isPoster ? <MapDataAttribution /> : null}
+
         <View style={styles.noticeCard}>
           <Text style={styles.noticeTitle}>Safety &amp; platform notice</Text>
           <Text style={styles.noticeText}>
             FEN connects people — it does not provide, guarantee, or supervise the work. You
             are responsible for your own safety and any arrangements you make. FEN does not
-            process payments. Agree payment directly with each other. FEN is not
-            liable for disputes, losses, or cancellations between users.
+            process payments. Agree payment directly with each other. You can report unsafe or inappropriate behaviour.
+            This notice does not limit your legal rights.
           </Text>
         </View>
 
@@ -1312,6 +1317,7 @@ export default function JobDetailScreen() {
         {isSignedIn && !isPoster && !isSelectedWorker && !hasApplied && !applicationsClosed && !hasSelectedWorker && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Apply</Text>
+            <Text style={styles.noticeText}>You can apply to up to 3 jobs in any 24 hours. Applying is free for everyone.</Text>
             <TextInput
               style={styles.applicationInput}
               placeholder="Optional message to the poster"
@@ -1370,9 +1376,12 @@ export default function JobDetailScreen() {
         )}
 
         {isSignedIn && (
-          <Pressable style={[styles.reportBtn, reportingJob && styles.reportBtnDisabled]} onPress={handleReport} disabled={reportingJob}>
+          <>
+          <ReportForm visible={reportOpen} onClose={() => setReportOpen(false)} onSubmit={handleReport} />
+          <Pressable style={[styles.reportBtn, reportingJob && styles.reportBtnDisabled]} onPress={() => setReportOpen(true)} disabled={reportingJob}>
             <Text style={styles.reportBtnText}>{reportingJob ? "Reporting..." : "Report this job"}</Text>
           </Pressable>
+          </>
         )}
       </ScrollView>
 

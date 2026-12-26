@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
+import { Link, router } from "expo-router";
 import { Card, PageHeader } from "../ui/Premium";
 import { useTheme } from "../ui/ThemeProvider";
 import type { Theme } from "../ui/theme";
@@ -8,6 +8,7 @@ import type { Theme } from "../ui/theme";
 type Page = {
   title: string;
   sections: string[];
+  links?: { label: string; href: `https://${string}` }[];
 };
 
 export function LegalScreen({ page }: { page: Page }) {
@@ -27,6 +28,9 @@ export function LegalScreen({ page }: { page: Page }) {
             <Text style={styles.text}>{section}</Text>
           </View>
         ))}
+        {page.links?.map(({ label, href }) => (
+          <Link key={href} href={href} accessibilityRole="link" style={styles.resourceLink}>{label}</Link>
+        ))}
       </Card>
     </ScrollView>
   );
@@ -43,6 +47,7 @@ function createStyles(theme: Theme) {
     paddingBottom: 80,
     gap: theme.spacing.md,
   },
+  resourceLink: { color: theme.colors.text, fontSize: 15, textDecorationLine: "underline", paddingVertical: 8 },
   back: {
     color: theme.colors.accent,
     fontSize: 15,

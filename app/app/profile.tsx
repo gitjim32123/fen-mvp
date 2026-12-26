@@ -316,7 +316,7 @@ export default function ProfileScreen() {
           <View style={styles.metricsRow}>
             <InfoMetric label="Complete" value={`${completenessPercent}%`} />
             <InfoMetric label="Completed" value={String(profile?.completed_jobs_count ?? 0)} />
-            <InfoMetric label="Plan" value={profile?.plan_tier === "worker_plus" ? "Plus" : "Free"} />
+            <InfoMetric label="FEN" value="Free" />
           </View>
 
           <View style={styles.completionCard}>
@@ -343,7 +343,8 @@ export default function ProfileScreen() {
             <InfoRow label="Email" value={emailText} />
             <InfoRow label="Postcode" value={normalizePostcodeDistrict(profile?.postcode) || "—"} />
             <InfoRow label="Transport" value={transportLabel} />
-            <InfoRow label="Plan" value={profile?.plan_tier === "worker_plus" ? "Worker Plus" : "Free"} />
+            <InfoRow label="Membership fee" value="None" />
+            <InfoRow label="Applications" value="3 per 24 hours" />
             <InfoRow label="Completed jobs" value={String(profile?.completed_jobs_count ?? 0)} />
           </View>
 
@@ -354,7 +355,7 @@ export default function ProfileScreen() {
       )}
 
       <TrustBanner title="About FEN">
-        FEN connects local people. It does not employ helpers, supervise work, guarantee outcomes, or process payments.
+        FEN connects local people. Work and payment are arranged directly; FEN does not supervise the work, guarantee outcomes, or process payments. Your legal rights still apply.
       </TrustBanner>
 
       <View style={styles.legalRow}>

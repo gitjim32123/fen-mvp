@@ -588,6 +588,7 @@ export default function PostScreen() {
       urgency,
       tools_supplied: toolsSupplied,
       preferred_start_at: getValidPreferredStartAt(preferredTime),
+      ...(showPostcodes ? { collectionPostcode: fromPostcode, deliveryPostcode: toPostcode } : {}),
     });
     submitting.current = "posted";
     setPostedJobId(job.id);
@@ -743,6 +744,7 @@ export default function PostScreen() {
       <BrandedScene variant="outreach" />
       <Text style={styles.title}>Post a job</Text>
       <Text style={styles.subtitle}>Describe what you need, where and how much you’ll pay.</Text>
+      <FeedbackNotice type="info" text="You can ask for a one-off local need too: ‘Does anyone have a drill I can borrow for one day? I can pay £10.’ Use Other for borrowing requests. Agree the item’s condition, safe use, collection, return time and responsibility for loss or damage in private before proceeding. FEN does not insure items or hold deposits." />
       <FeedbackNotice type="info" text="Clear task details help nearby FEN helpers decide if they can apply." />
 
       <View style={styles.categorySection}>

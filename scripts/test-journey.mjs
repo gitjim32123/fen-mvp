@@ -23,6 +23,12 @@ for (const bad of ["", "0", "0.00", "-2", "5.009", "£", "1e3", "1,500", "0x20",
 }
 const draft = load("lib/jobDraft.ts");
 const moderation = load("lib/moderation.ts");
+const advert = { title: "Local help", description: "Fully insured. Book now. Competitive rates." };
+for (let i = 0; i < 6; i++) {
+  assert.equal(moderation.scoreBusinessAdRisk(advert).action, "block");
+  assert.equal(moderation.scoreBusinessAdRisk({ title: "Walk my dog", description: "One walk near DN11" }).action, "allow");
+  assert.equal(moderation.scoreBusinessAdRisk(advert).score, 9);
+}
 const grass = draft.buildJobDraft("Could someone cut the grass tomorrow 3pm for a tenner?");
 assert.equal(grass.budget,"10");
 assert.equal(grass.category,"Garden & Outdoor");
@@ -52,13 +58,13 @@ result = { latitude:53, longitude:0 };
 assert.equal((await geo.geocodePostcodeArea("S80")).latitude,53);
 assert.equal(urls.length,3);
 let error = new Error("offline");
-const query = { select(){return this;},eq(){return this;},maybeSingle(){return this;}, get error(){return error;},data:null,count:0 };
+const query = { select(){return this;},eq(){return this;},limit(){return this;}, get error(){return error;},data:null,count:0 };
 const reports = load("lib/reports.ts",{"./supabase":{supabase:{from:()=>query}}});
 await assert.rejects(reports.hasReported("j","u"),/offline/);
 await assert.rejects(reports.getReportCount("j"),/offline/);
 error=null;
 assert.equal(await reports.hasReported("j","u"),false);
-query.data={id:"existing"};
+query.data=[{id:"existing"}];
 assert.equal(await reports.hasReported("j","u"),true);
 
 const timers = new Map();
@@ -181,6 +187,39 @@ assert.equal(posts[0].budget_gbp,7.49);
 assert.equal(posts[0].postcode,"DN11");
 assert.equal(posts[0].preferred_start_at,new Date(2030,11,24,13,5).toISOString());
 form.cleanup();
+// Exercise moving fields through the real form, persistence helper and detail read.
+let storedJob;
+const jobs = load("lib/jobs.ts", {
+  "./postcodeDistricts": areas,
+  "./supabase": { supabase: {
+    auth: { getUser: async () => ({ data: { user: { id: "u" } } }) },
+    from: () => ({
+      insert(rows) { storedJob = { ...rows[0], id: "moving" }; return this; },
+      select() { return this; }, eq() { return this; },
+      single: async () => ({ data: storedJob, error: null }),
+      maybeSingle: async () => ({ data: storedJob, error: null }),
+    }),
+  } },
+});
+const moving = await screen("app/app/post.tsx", {
+  "../../lib/jobs": jobs, "../../lib/budget": budget, "../../lib/jobDraft": draft,
+  "../../lib/moderation": moderation, "../../lib/categories": load("lib/categories.ts"),
+  "../../lib/geocoding": geo, "../../lib/postcodeDistricts": areas,
+  "../../lib/spam": { checkRepeatPosting: async () => ({ action: "allow" }) },
+});
+moving.field("Job title").onChangeText("Move a sofa");
+moving.field("Job description").onChangeText("Help carry a sofa between addresses");
+moving.render().find(p => p.accessibilityRole === "radio" && p.children?.props?.children === "Moving / lifting").onPress();
+moving.field("Job postcode area").onChangeText("DN11");
+moving.field("Budget in GBP").onChangeText("35");
+moving.field("Collection postcode area").onChangeText("dn11 8ab");
+moving.field("Delivery postcode area").onChangeText("s80 1aa");
+await moving.render().find(p => p.children?.props?.children === "Post job").onPress();
+const saved = await jobs.getJob("moving");
+assert.equal(saved.description, "Help carry a sofa between addresses\n\nCollection area: DN11\nDelivery area: S80");
+assert.equal(saved.budget_gbp, 35);
+await assert.rejects(jobs.postJob({ title: "Move", description: "Sofa", budget_gbp: 35, postcode: "DN11", urgency: "Flexible", collectionPostcode: "DN11" }), /collection and delivery/);
+moving.cleanup();
 let active=true;
 const sent=[];
 const chat=await screen("app/app/messages/[id].tsx",{

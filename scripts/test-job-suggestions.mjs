@@ -164,3 +164,10 @@ for (const description of ["Walk my dog for 20 minutes", "I'll pay you 20 or 25"
 }
 
 console.log("job suggestion and draft tests passed");
+
+const borrowing = buildJobDraft("Does someone have a vacuum I can borrow for one day? I can pay 10 pounds.");
+assert.equal(borrowing.status, "ready");
+assert.equal(borrowing.category, "Other", "a request to borrow a vacuum is not a cleaning labour request");
+assert.equal(borrowing.budget, "10", "the offered amount is preserved without a platform fee");
+assert.match(borrowing.description, /borrow for one day/);
+console.log("Personal borrowing need preserves description, offered price and Other category.");
